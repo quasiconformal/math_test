@@ -286,7 +286,7 @@
     const arithmetic = family === 1 ? `(${split} + (${nonsplit}))/2${finalValue}` :
       family === 2 ? `(${split} − (${nonsplit}))/2${finalValue}` :
       family === 3 ? `${split}${finalValue}` : `−(${nonsplit})${finalValue}`;
-    return `<p>${escapeHTML(classText)} ω は 𝔽q× の生成元、γ は 𝔽q²× の生成元です。</p><p>${escapeHTML(familyText)}</p><p>使う項：R分裂 = ${escapeHTML(splitFormula)}、R非分裂 = ${escapeHTML(nonsplitFormula)}。</p><p>${r.traces ? '円分数を簡約' : '正確な円分数式'}：R分裂 = ${escapeHTML(split)}、R非分裂 = ${escapeHTML(nonsplit)}。したがって ${escapeHTML(arithmetic)}。</p>`;
+    return `<p>${escapeHTML(classText)} ω は 𝔽q× の生成元、γ は 𝔽q²× の生成元です。</p><p>${escapeHTML(familyText)}</p><p>使う項：R分裂 = ${escapeHTML(splitFormula)}、R非分裂 = ${escapeHTML(nonsplitFormula)}。</p><p>${r.traces ? '円分数を簡約' : '正確な円分数式'}：R分裂 = ${escapeHTML(split)}、R非分裂 = ${escapeHTML(nonsplit)}。したがって χ(g) = ${escapeHTML(arithmetic)}。</p>`;
   }
   function calculateParameterValue() {
     if (!result || result.kind !== 'gl' || result.n !== 2) return;
