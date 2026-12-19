@@ -9,6 +9,10 @@ gl = compute_data("gl", 3, 5)
 @assert table(gl, "characters")["values"] ==
         [["125", "0", "0"], ["30", "5", "0"], ["1", "1", "1"]]
 @assert table(gl, "green")["values"][1] == ["186", "11", "1"]
+@assert table(gl, "green")["formulas"][1] == ["q³+2q²+2q+1", "2q+1", "1"]
+@assert table(gl, "green")["columns"] == ["u(1,1,1)", "u(2,1)", "u(3)"]
+@assert gl["geometricClasses"][1]["componentClasses"] == ["a₁（単位元）"]
+@assert gl["series"][1]["cuspidal"]["levi"] == "T（分裂極大トーラス）"
 
 gl_even = compute_data("gl", 3, 4)
 @assert gl_even["characteristic"] == 2 && gl_even["coverage"] == 3
@@ -18,6 +22,15 @@ sp = compute_data("sp", 2, 5)
 @assert length(table(sp, "characters")["rows"]) == 6
 @assert any(row -> row == ["0", "0", "625", "0", "0", "0", "0"],
             table(sp, "characters")["values"])
+@assert length(table(sp, "green")["columns"]) == 7
+@assert table(sp, "green")["formulas"][1][3] == "q⁴+2q³+2q²+2q+1"
+@assert sp["series"][2]["cuspidal"]["levi"] == "Sp₂ × GL₁"
+@assert any(c -> any(r -> r["label"] == "符号" && r["values"] == ["1", "-1"],
+                     c["localSystems"]), sp["geometricClasses"])
+@assert all(t -> t["formulas"] !== nothing &&
+                 length(t["formulas"]) == length(t["rows"]) &&
+                 all(i -> length(t["formulas"][i]) == length(t["columns"]),
+                     eachindex(t["rows"])), sp["tables"])
 
 sp_other = compute_data("sp", 2, 3)
 @assert sp_other["characteristic"] == 3 && sp_other["coverage"] == 7
@@ -36,8 +49,11 @@ function request(path)
     end
 end
 @assert occursin("HTTP/1.1 200 OK", request("/"))
+@assert occursin("セルの上段は変数 q の式", request("/"))
 response = request("/api/compute?group=gl&n=2&q=3")
 @assert startswith(response, "HTTP/1.1 200 OK")
-@assert JSON.parse(split(response, "\r\n\r\n"; limit=2)[2])["coverage"] == 2
+payload = JSON.parse(split(response, "\r\n\r\n"; limit=2)[2])
+@assert payload["coverage"] == 2
+@assert table(payload, "green")["formulas"][1][1] isa String
 @assert startswith(request("/api/compute?group=sp&n=2&q=4"), "HTTP/1.1 400 Bad Request")
 println("GL_3(q=4,5), Sp_4(q=3,5): Springer and HTTP checks OK")

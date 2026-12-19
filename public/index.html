@@ -30,6 +30,14 @@
     .subcard p { margin: 6px 0; }
     .pairs { margin: 9px 0 0; padding-left: 21px; }
     .pairs li { margin: 4px 0; }
+    .definition { line-height: 1.65; margin: 8px 0 15px; }
+    .math { font-family: 'Cambria Math', 'STIX Two Math', serif; font-size: 1.08em; }
+    .mini { width: auto; min-width: 0; margin: 8px 0; }
+    .mini th, .mini td { padding: 3px 7px; }
+    .formula { display: block; font-family: 'Cambria Math', 'STIX Two Math', serif; font-size: 1.1em; }
+    .specialized { display: block; font-size: .82em; color: #31465b; margin-top: 4px; }
+    td[style*="background-color"] .specialized { color: #142c43; }
+    .tablewrap td { min-width: 125px; }
     .tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 16px; }
     .tablewrap { max-width: 100%; max-height: 68vh; overflow: auto; border: 1px solid #d7e0ea; border-radius: 7px; }
     table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-variant-numeric: tabular-nums; }
@@ -59,11 +67,15 @@
   </section>
   <div id="results" hidden>
     <section class="card"><h2 id="result-title"></h2><p id="summary" class="hint"></p></section>
-    <section class="card"><h2>幾何的冪単類と局所系</h2><div id="classes" class="grid"></div></section>
-    <section class="card"><h2>一般 Springer 対応</h2><p class="hint">各系列の Levi とカスピダルデータ、および相対 Weyl 群の既約指標との対応を表示します。</p><div id="series" class="grid"></div></section>
+    <section class="card"><h2>幾何的冪単類と局所系</h2>
+      <p class="definition">分割 λ は Jordan ブロックの大きさを表し、<span class="math">C<sub>λ</sub></span> は代数閉包上の冪単共役類です。代表元 u の成分群は <span class="math">A(u)=C<sub>G</sub>(u)/C<sub>G</sub>(u)°</span>。この画面では、各局所系を <span class="math">A(u)</span> の既約指標 ρ で表します。下の表は成分群の各共役類 <span class="math">a<sub>j</sub></span> における ρ の値です。a<sub>1</sub> は単位元で、番号はこの表の列順です。<span class="math">ℤ/2ℤ</span> は位数 2 の群です。</p>
+      <div id="classes" class="grid"></div></section>
+    <section class="card"><h2>一般 Springer 対応</h2>
+      <p class="definition">各系列の起点は Levi 部分群 L、その中の冪単類 <span class="math">C<sub>L</sub></span> とカスピダル局所系 <span class="math">ℰ<sub>L</sub></span> の組です。<span class="math">W<sub>G</sub>(L)=N<sub>G</sub>(L)/L</span> の既約表現と、G における組 <span class="math">(C<sub>λ</sub>,ℒ<sub>ρ</sub>)</span> との一対一対応を系列ごとに表示します。S<sub>k</sub> は k 文字の対称群、W(C<sub>k</sub>) は C<sub>k</sub> 型 Weyl 群です。後者の表現は分割の組で番号を付けます。</p>
+      <div id="series" class="grid"></div></section>
     <section class="card">
-      <h2>値の表</h2>
-      <p class="hint">列は有限群の有理冪単共役類です。色は数値の絶対値を対数尺度で表し、青が正、赤が負、白が 0 です。最終表の行は冪単既約指標だけです。</p>
+      <h2>関数とその値</h2>
+      <p class="definition">列 <span class="math">u<sub>λ,a</sub></span> は <span class="math">G(𝔽<sub>q</sub>)</span> における有理冪単共役類です。同じ幾何的類 <span class="math">C<sub>λ</sub></span> が複数の列に分かれる場合、成分群の類 <span class="math">a<sub>j</sub></span> で区別します。セルの上段は変数 q の式、下段は選択した q における値です。青は正、赤は負、白は 0 を表します。</p>
       <div id="tabs" class="tabs" role="tablist"></div>
       <div class="toolbar">
         <label>行名で絞る<input id="filter" type="search" placeholder="指標・Weyl 類"></label>
@@ -71,7 +83,7 @@
         <button id="csv" type="button">表示中の表を CSV で保存</button>
         <span class="hint"><span class="legend"></span>負 → 0 → 正</span>
       </div>
-      <p id="table-description" class="hint"></p>
+      <p id="table-description" class="definition"></p>
       <div id="table" class="tablewrap"></div>
     </section>
   </div>
@@ -80,6 +92,11 @@
   const $ = id => document.getElementById(id);
   let result = null, selected = '';
   const escapeHTML = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const descriptions = {
+    'ic-values': '行 X̃[χ] は一般 Springer 対応で χ に対応する IC 複体の正規化した跡関数です。列 u は有理冪単類の代表元で、セルは X̃[χ](u;q) を示します。系列番号で対応する起点を確認できます。',
+    green: '系列 I の行 Q[w] は相対 Weyl 群 W_G(L) の共役類 w に対応する一般 Green 関数です。定義は Qⁱ_w(u;q) = Σχ χ(w) X̃ⁱ_χ(u;q)。和は同じ系列 I の既約指標 χ 全体です。主系列（L=T）では通常の Green 関数です。セルは Qⁱ_w(u;q) の式と値です。',
+    characters: '行 χ は有限群 G(𝔽_q) の冪単既約指標、列 u は有理冪単元です。セルは χ(u) の式と値を示します。分割の組などは指標の番号で、Sp₄ の B2 はカスピダル冪単指標の名称です。この表は全既約指標を含む指標表ではありません。'
+  };
   function color(value, maximum) {
     const x = Number(value);
     if (!Number.isFinite(x) || x === 0 || maximum <= 0) return '';
@@ -88,14 +105,16 @@
   }
   function renderTable() {
     const t = result.tables.find(t => t.key === selected);
-    $('table-description').textContent = `${t.title}：${t.rows.length} 行 × ${t.columns.length} 列（q=${result.q}）`;
+    $('table-description').textContent = (selected.startsWith('ic-') && selected !== 'ic-values'
+      ? '系列 I の X[χ] を局所系の跡関数 Y[φ] で展開した係数です。X[χ] = Σφ Pχ,φ(q) Y[φ]。行 χ は相対 Weyl 群の既約表現、列 φ は G の「冪単類・局所系」の組です。セルは Pχ,φ(q) の式と値です。正規化した X̃[χ] の値は次のタブにあります。'
+      : descriptions[selected]) + `（${t.rows.length} 行 × ${t.columns.length} 列、q=${result.q}）`;
     const filter = $('filter').value.trim().toLowerCase();
     const series = $('series-filter').value;
     const max = Math.max(0, ...t.numeric.flat().map(v => Math.abs(v)).filter(Number.isFinite));
     const head = `<thead><tr><th scope="col">行 / 有理冪単類</th>${t.columns.map(c => `<th scope="col">${escapeHTML(c)}</th>`).join('')}</tr></thead>`;
     const body = t.rows.map((name, i) => {
       if (!name.toLowerCase().includes(filter) || (series !== 'all' && String(t.rowSeries[i]) !== series)) return '';
-      return `<tr><th scope="row">${escapeHTML(name)}${t.rowSeries[i] ? ` <small>系列 ${t.rowSeries[i]}</small>` : ''}</th>${t.values[i].map((v,j) => `<td style="${color(t.numeric[i][j],max)}" title="${escapeHTML(v)}">${escapeHTML(v)}</td>`).join('')}</tr>`;
+      return `<tr><th scope="row">${escapeHTML(name)}${t.rowSeries[i] ? ` <small>系列 ${t.rowSeries[i]}</small>` : ''}</th>${t.values[i].map((v,j) => `<td style="${color(t.numeric[i][j],max)}"><span class="formula">${escapeHTML(t.formulas?.[i]?.[j] ?? v)}</span><span class="specialized">q=${result.q} → ${escapeHTML(v)}</span></td>`).join('')}</tr>`;
     }).join('');
     $('table').innerHTML = `<table>${head}<tbody>${body}</tbody></table>`;
   }
@@ -112,11 +131,11 @@
     result = data; $('results').hidden = false;
     $('result-title').textContent = data.group;
     $('summary').textContent = `標数 ${data.characteristic} ／ 幾何的冪単類 ${data.geometricClasses.length} 個 ／ Springer 対応 ${data.coverage} 組 ／ 系列 ${data.series.length} 個`;
-    $('classes').innerHTML = data.geometricClasses.map(c => `<div class="subcard"><h3>${escapeHTML(c.name)}</h3><p>局所系：${c.localSystems.map(escapeHTML).join('、')}</p></div>`).join('');
-    $('series').innerHTML = data.series.map(s => `<div class="subcard"><h3>系列 ${s.index}</h3><p>${escapeHTML(s.cuspidalDatum)}</p><p>Levi の単純根：${escapeHTML(s.leviIndices)}</p><p>相対 Weyl 群：${escapeHTML(s.relativeWeylGroup)}</p><ol class="pairs">${s.correspondences.map(p => `<li>${escapeHTML(p.weylIrrep)} ↔ (${escapeHTML(p.unipotentClass)}, ${escapeHTML(p.localSystem)})</li>`).join('')}</ol></div>`).join('');
+    $('classes').innerHTML = data.geometricClasses.map(c => `<div class="subcard"><h3>冪単類 C<sub>${escapeHTML(c.name)}</sub></h3><p>Jordan 分割 ${escapeHTML(c.name)} ／ 成分群 A(u) = ${escapeHTML(c.componentGroup)}</p><table class="mini"><thead><tr><th scope="col">局所系 ℒ<sub>ρ</sub> / ρ(a<sub>j</sub>)</th>${c.componentClasses.map(a => `<th scope="col">${escapeHTML(a)}</th>`).join('')}</tr></thead><tbody>${c.localSystems.map(r => `<tr><th scope="row">${escapeHTML(r.label)}</th>${r.values.map(v => `<td>${escapeHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
+    $('series').innerHTML = data.series.map(s => `<div class="subcard"><h3>系列 ${s.index}</h3><p>Levi L = ${escapeHTML(s.cuspidal.levi)}</p><p>L の冪単類 C<sub>L</sub> = ${escapeHTML(s.cuspidal.class)}</p><p>カスピダル局所系 ℰ<sub>L</sub>：${escapeHTML(s.cuspidal.localSystem)}</p><p>相対 Weyl 群 W<sub>G</sub>(L) = ${escapeHTML(s.relativeWeylGroup)}</p><p>既約表現 χ ↔ (冪単類 C<sub>λ</sub>, 局所系 ℒ<sub>ρ</sub>)：</p><ol class="pairs">${s.correspondences.map(p => `<li>χ<sub>${escapeHTML(p.weylIrrep)}</sub> ↔ (C<sub>${escapeHTML(p.unipotentClass)}</sub>, ${escapeHTML(p.localSystem)})</li>`).join('')}</ol></div>`).join('');
     $('tabs').innerHTML = '';
     for (const t of data.tables) { const b = document.createElement('button'); b.type='button'; b.setAttribute('role','tab'); b.dataset.key=t.key; b.textContent=t.title; b.addEventListener('click',()=>choose(t.key)); $('tabs').appendChild(b); }
-    choose('characters');
+    choose('green');
   }
   $('form').addEventListener('submit', async event => {
     event.preventDefault(); $('run').disabled = true; $('status').className = ''; $('status').textContent = '計算中です…';
@@ -135,7 +154,7 @@
   $('csv').addEventListener('click', () => {
     const t = result.tables.find(t => t.key === selected);
     const quote = v => `"${String(v).replaceAll('"','""')}"`;
-    const rows = [['行 / 有理冪単類', ...t.columns], ...t.rows.map((name,i) => [name, ...t.values[i]])];
+    const rows = [['行 / 有理冪単類', ...t.columns.flatMap(c => [`${c}：q の式`, `${c}：q=${result.q} の値`])], ...t.rows.map((name,i) => [name, ...t.values[i].flatMap((v,j) => [t.formulas?.[i]?.[j] ?? v, v])])];
     const blob = new Blob(['\ufeff' + rows.map(row => row.map(quote).join(',')).join('\r\n')], {type:'text/csv;charset=utf-8'});
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${selected}-${$('group').value}-${result.n}-q${result.q}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
