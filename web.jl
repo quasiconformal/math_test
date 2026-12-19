@@ -193,6 +193,47 @@ function matrix_table(key, title, rows, cols, values; q::Int, row_series=Int[], 
                               for i in axes(values, 1)], "rowSeries" => row_series)
 end
 
+# Reproduce the two basis changes used by Chevie.Ucl.GreenTable and
+# Chevie.Ucl.UnipotentValues (Chevie 0.1.14), retaining their coefficients
+# so a selected cell can show its actual calculation.
+function same_value(a, b)
+    a == b && return true
+    try
+        return isapprox(ComplexF64(a), ComplexF64(b); rtol=1e-11, atol=1e-8)
+    catch
+        return false
+    end
+end
+
+function unipotent_transform(uc)
+    uw = UnipotentCharacters(uc.spets)
+    f = Chevie.Ucl.toL(Chevie.Ucl.fourier(uw))
+    columns = Vector{eltype(f[1])}[]
+    for (i, s) in enumerate(uc.springerseries)
+        if i == 1
+            append!(columns, f[Chevie.Ucl.charnumbers(uw.harishChandra[1])])
+        elseif !haskey(s, :hc)
+            error("系列 $i の Fourier 対応が Chevie にありません")
+        elseif s[:hc] == 0
+            append!(columns, [zero(f[1]) for _ in s[:locsys]])
+        else
+            append!(columns, f[Chevie.Ucl.charnumbers(uw.harishChandra[s[:hc]])])
+        end
+    end
+    return [columns[k][i] for i in eachindex(f[1]), k in eachindex(columns)]
+end
+
+function checked_transform(coefficients, source, target, title)
+    size(coefficients, 2) == size(source, 1) || error("$title: 行の数が一致しません")
+    size(coefficients, 1) == size(target, 1) &&
+        size(source, 2) == size(target, 2) || error("$title: 表の大きさが一致しません")
+    for i in axes(target, 1), j in axes(target, 2)
+        actual = sum(coefficients[i, k] * source[k, j] for k in axes(source, 1))
+        same_value(actual, target[i, j]) ||
+            error("$title: 行 $i、列 $j の導出値が Chevie の値と一致しません")
+    end
+end
+
 function compute_data(kind::AbstractString, n::Int, q::Int)
     kind in ("gl", "sp", "g2") || error("群は gl、sp、g2 のいずれかを指定してください")
     n >= 1 || error("n は 1 以上です")
@@ -277,6 +318,18 @@ function compute_data(kind::AbstractString, n::Int, q::Int)
                    for s in uc.springerseries]...)
     gseries = vcat([fill(i, length(classnames(s[:relgroup])))
                     for (i, s) in enumerate(uc.springerseries)]...)
+    green_coefficients = zeros(Int, size(g.scalar, 1), size(x.scalar, 1))
+    green_offset = 0
+    ic_offset = 0
+    for s in uc.springerseries
+        w = CharTable(s[:relgroup]).irr
+        nr, nc = size(w)
+        green_coefficients[green_offset+1:green_offset+nc,
+                           ic_offset+1:ic_offset+nr] .= transpose(w)
+        green_offset += nc
+        ic_offset += nr
+    end
+    checked_transform(green_coefficients, x.scalar, g.scalar, "一般 Green 関数")
     push!(tables, matrix_table("green", "一般 Green 関数", grows, rational,
                                g.scalar; q=q, formulas=gs.scalar, row_series=gseries))
     v = UnipotentValues(uc; q=qr, classes=true)
@@ -285,12 +338,27 @@ function compute_data(kind::AbstractString, n::Int, q::Int)
     push!(tables, matrix_table("characters", "冪単既約指標の冪単元上の値",
                                ["χ[" * partition_code(string(c)) * "]" for c in vrows],
                                rational, v.scalar; q=q, formulas=vs.scalar))
+    character_coefficients = unipotent_transform(uc)
+    checked_transform(character_coefficients, x.scalar, v.scalar, "冪単既約指標")
+    # Each relative Weyl character table is invertible.  This is the
+    # explicit change of basis from *all* generalized Green functions to
+    # unipotent character values, including nonprincipal Springer series.
+    character_from_green = character_coefficients *
+                           inv(Rational{BigInt}.(green_coefficients))
+    checked_transform(character_from_green, g.scalar, v.scalar,
+                      "一般 Green 関数から冪単既約指標")
     return Dict("kind" => String(kind),
                 "group" => kind == "gl" ? "GL_$n(F_$q)" :
                            kind == "sp" ? "Sp_$(2n)(F_$q)" : "G₂(F_$q)",
                 "n" => n, "q" => q, "characteristic" => p,
                 "geometricClasses" => geometric, "series" => series,
-                "coverage" => length(assigned), "tables" => tables)
+                "coverage" => length(assigned), "tables" => tables,
+                "derivations" => Dict(
+                    "greenFromIC" => [collect(row) for row in eachrow(green_coefficients)],
+                    "charactersFromIC" => [[value_string(c, q) for c in row]
+                                            for row in eachrow(character_coefficients)],
+                    "charactersFromGreen" => [[value_string(c, q) for c in row]
+                                               for row in eachrow(character_from_green)]))
 end
 
 function reply(socket, status::String, body::String;
