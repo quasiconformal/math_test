@@ -2,7 +2,7 @@
 
 有限体上の \(\mathrm{GL}_n\)、\(\mathrm{Sp}_{2n}\)、\(G_2\) について、Levi 部分群、冪単類、同変局所系、一般 Springer 対応、IC 複体の跡関数、一般 Green 関数、冪単既約指標の冪単元上の値を**ブラウザ上で操作して表示**する例です。計算には [Chevie.jl](https://jmichel7.github.io/Chevie.jl/stable/) を使います。
 
-**出力の範囲**：最後の表は冪単既約指標を行、冪単共役類を列にしたものです。\(q\) を選ぶと有限群は定まりますが、全既約指標・全共役類を含む指標表はこのアプリでは計算していません。Chevie.jl は 1.0 未満の研究用ライブラリなので、このリポジトリでは `Project.toml` と `Manifest.toml` に依存関係を記録します。
+**出力の範囲**：Green 関数の画面は冪単類上の関数を示します。全既約指標・全共役類の値の導出は、第一段階として \(\mathrm{GL}_2\) で実装しました。任意の許容された素数冪 \(q\) について、指標と共役類のパラメータを指定すれば一値の正確な円分数式を得られます。\(q\in\{2,3,4,5,7,8,9,11,13\}\) では全行・全列の索引と簡約済みの値を同梱し、全セルを GAP の既知表と照合済みです。\(\mathrm{GL}_3,\mathrm{Sp}_4,G_2\) 等の全指標表とその導出は今後の対象です。Chevie.jl の依存関係は `Project.toml` と `Manifest.toml` に固定します。
 
 ## Windows 11 での導入
 
@@ -31,6 +31,8 @@
    表示された `http://127.0.0.1:8080/` をブラウザで開き、群、\(n\)、\(q\) を選んで計算します。\(G_2\) では階数 \(n=2\) に固定し、現段階では標数 \(p\geq5\) かつ \(q\equiv1\pmod3\) に限定します（例：\(q=7\)）。サーバーは使用中の PC からだけ接続できます。停止は PowerShell の `Ctrl+C` です。ポートを変える場合は起動コマンドに `-Port 8081` を追加します。
 
    計算結果は群・\(n\)・\(q\) ごとに `.cache` フォルダーへ保存します。同じ条件ならブラウザを閉じても、サーバーを再起動しても再計算せずに読み込みます。計算コードまたは依存ライブラリの固定版が変わると、別のキャッシュとして再計算します。画面には「計算・メモリから再表示・ディスクから読み込み」を区別して表示します。古いキャッシュは削除してかまいません。
+
+   \(\mathrm{GL}_2\) の小さい \(q\) の全指標表は検証済みの正確な円分数データを同梱しているため、Windows に GAP を追加インストールする必要はありません。指標と共役類を選んで一つの値と導出を読み、必要なら選んだ行または列を 15 件ずつ表示します。全表を一度に画面描画せず、CSV に保存できます。同梱範囲外の \(q\) では指数を指定して一値を式から計算します。
 
 3. コマンド行で確認する場合は、Juliaup 利用時に次を実行します。
 
@@ -70,6 +72,26 @@ Julia のパッケージキャッシュに作られる未署名の DLL がブロ
 =\sum_{[w]\subset S_n}\frac{|[w]|}{n!}\,\chi^W_\lambda(w)Q_w(u).
 \]
 
+全共役類を扱う際は、\(g=su\) を半単純部分 \(s\) と冪単部分 \(u\) に分けます。\(\mathrm{GL}_2\) では半単純元の中心化群 \(C_G(s)\) が連結で、Deligne–Lusztig の指標公式は次の形です。
+
+\[
+R_T^G(\theta)(su)
+=\frac{1}{|C_G(s)^F|}
+\sum_{\substack{x\in G^F\\x^{-1}sx\in T^F}}
+\theta(x^{-1}sx)\,Q_{xTx^{-1}}^{C_G(s)}(u).
+\]
+
+\(\mathrm{GL}_2\) では分裂トーラスと非分裂トーラスを用い、スカラー \(s=aI\) のとき、それぞれの Green 値は \(u=1\) で \(q+1,1-q\)、正則冪単元で \(1,1\) です。スカラー以外の半単純元では中心化群がトーラスとなり、その単位元での Green 値は \(1\) です。二種類の Deligne–Lusztig 指標を \(R_{\mathrm{spl}},R_{\mathrm{ns}}\) と書けば、全既約指標は次の四系列で得られます。
+
+| 系列 | Deligne–Lusztig 指標からの構成 |
+| --- | --- |
+| 行列式指標 \(\delta\circ\det\) | \((R_{\mathrm{spl}}(\delta,\delta)+R_{\mathrm{ns}}(\delta\circ N))/2\) |
+| Steinberg の捻り \(\mathrm{St}\otimes(\delta\circ\det)\) | \((R_{\mathrm{spl}}(\delta,\delta)-R_{\mathrm{ns}}(\delta\circ N))/2\) |
+| 主系列 \(\alpha\ne\beta\) | \(R_{\mathrm{spl}}(\alpha,\beta)\) |
+| カスピダル系列 \(\theta\ne\theta^q\) | \(-R_{\mathrm{ns}}(\theta)\) |
+
+ここで \(N:\mathbf F_{q^2}^{\times}\to\mathbf F_q^{\times}\) はノルムです。ブラウザで \(\mathrm{GL}_2\) のセルを選ぶと、その共役類の \(s,u\)、使った Green 値、トーラス指標の円分数、二つの \(R\) の値、最後の和を順に示します。例えば \(q=5\) の単位元では \(R_{\mathrm{spl}}=6\)、\(R_{\mathrm{ns}}=-4\) なので、自明指標は \((6-4)/2=1\)、Steinberg 指標は \((6+4)/2=5\) です。
+
 例えば \(\mathrm{GL}_3\) の \(S_3\) の共役類 \((1,1,1),(2,1),(3)\) に対し、符号表現に対応する冪単指標は \((Q_{(1,1,1)}-3Q_{(2,1)}+2Q_{(3)})/6\) です。\(\mathrm{Sp}_{2n}\) と \(G_2\) では一般 Springer 系列ごとに \(Q^I_w=\sum_\psi\psi(w)\widetilde X^I_\psi\) を計算した後、Lusztig の Fourier 変換と Frobenius の正規化を用いて冪単既約指標値を得ます。画面には両端の表と正規化 IC 跡関数を表示しますが、Fourier 変換の係数表はまだ表示していません。
 
 ブラウザのセル上段は \(q\) を変数とする式、下段は選択した \(q\) での値です。色は指定値の符号と絶対値を示します。行名や系列で絞り込み、式と値の両方を CSV で保存できます。
@@ -92,7 +114,10 @@ Chevie.jl は計算を具体化するための Julia 実装です。一般的な
 
 `test/runtests.jl` では、\(\mathrm{GL}_3(\mathbf F_4)\)、\(\mathrm{GL}_3(\mathbf F_5)\)、\(\mathrm{Sp}_4(\mathbf F_3)\)、\(\mathrm{Sp}_4(\mathbf F_5)\) の系列数・対応の被覆・選んだ指標値と、ブラウザが使う HTTP 応答を検算します。GitHub Actions は Windows で同じテストを実行します。その他の群や値では別途検算が必要です。
 
+GAP の CI は \(\mathrm{GL}_2\) の全セルを上記の公式で計算し、[CTblLib の既知表](https://docs.gap-system.org/pkg/ctbllib/doc/chap4_mj.html)と各値を厳密比較してから `data/` の JSON を生成します。\(\mathrm{GL}_2\) 以外の全表は現段階のブラウザ機能には含めません。
+
 ## 参照
 
 - [Chevie.jl: Unipotent classes](https://jmichel7.github.io/Chevie.jl/stable/ucl/)：`UnipotentClasses`、`ICCTable`、`GreenTable`、`UnipotentValues` の説明。
 - [T. Shoji, Generalized Green Functions and Unipotent Classes for Finite Reductive Groups II](https://www.math.nagoya-u.ac.jp/~shoji/papers/uclass2.pdf)：シンプレクティック群の系列と一般 Green 関数。
+- [Deligne–Lusztig の指標公式（講義資料）](https://www.math.uni-bielefeld.de/birep/activities/topics/files/ss06-waldmueller-deligne-lusztig-characters.pdf)：半単純元の中心化群の Green 関数から \(R_T^G(\theta)(su)\) を計算する定理。

@@ -70,4 +70,14 @@ from_disk = request("/api/compute?group=gl&n=2&q=3")
 @assert split(from_disk, "\r\n\r\n"; limit=2)[2] == split(response, "\r\n\r\n"; limit=2)[2]
 @assert startswith(request("/api/compute?group=sp&n=2&q=4"), "HTTP/1.1 400 Bad Request")
 @assert startswith(request("/api/compute?group=g2&n=2&q=5"), "HTTP/1.1 400 Bad Request")
+full_response = request("/api/full?group=gl&n=2&q=5")
+@assert startswith(full_response, "HTTP/1.1 200 OK")
+full = JSON.parse(split(full_response, "\r\n\r\n"; limit=2)[2])
+@assert full["available"] && length(full["rows"]) == length(full["columns"]) == 24
+@assert sum(parse(BigInt, row["degree"])^2 for row in full["rows"]) == parse(BigInt, full["order"]) == 480
+@assert full["rows"][1]["values"][1] == "1"
+@assert full["rows"][5]["values"][1] == "5"
+@assert full["rows"][5]["traces"][1] == ["6", "-4"]
+@assert occursin("X-Result-Cache: memory", request("/api/full?group=gl&n=2&q=5"))
+@assert JSON.parse(split(request("/api/full?group=gl&n=2&q=17"), "\r\n\r\n"; limit=2)[2])["available"] == false
 println("GL_3(q=4,5), Sp_4(q=3,5), G₂(q=7): Springer and HTTP checks OK")

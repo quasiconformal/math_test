@@ -60,7 +60,7 @@
   <section class="card" aria-label="計算条件">
     <form id="form">
       <label>群<select id="group"><option value="gl">GLₙ</option><option value="sp">Sp₂ₙ</option><option value="g2">G₂</option></select></label>
-      <label>n<input id="n" type="number" min="1" max="8" value="3" required></label>
+      <label>n<input id="n" type="number" min="1" max="8" value="2" required></label>
       <label>q（素数冪）<input id="q" type="number" min="2" max="10000" value="5" required></label>
       <button class="primary" id="run" type="submit">計算する</button>
     </form>
@@ -82,8 +82,22 @@
     <section class="card" id="full-section">
       <h2>G(𝔽<sub>q</sub>) の全既約指標 × 全共役類</h2>
       <p id="full-status" class="definition">指標表を読み込んでいます。</p>
+      <details id="parameter-panel">
+        <summary>GL₂：指標と共役類のパラメータを指定して一値を計算</summary>
+        <p class="definition">ω は 𝔽<sub>q</sub>×、γ は 𝔽<sub>q²</sub>× の生成元です。指数を指定すると、Green 関数とトーラス指標から正確な円分数式を作ります。</p>
+        <div class="toolbar">
+          <label>指標の系列<select id="param-family"><option value="1">行列式指標</option><option value="2">Steinberg の捻り</option><option value="3">主系列</option><option value="4">カスピダル系列</option></select></label>
+          <label>指標の指数 k<input id="param-k" type="number" value="0" min="0"></label>
+          <label>指標の指数 l<input id="param-l" type="number" value="1" min="0"></label>
+          <label>共役類の型<select id="param-class"><option value="1">スカラー</option><option value="2">スカラー × 正則冪単</option><option value="3">相異なる固有値</option><option value="4">非分裂トーラス</option></select></label>
+          <label>共役類の指数 a<input id="param-a" type="number" value="0" min="0"></label>
+          <label>共役類の指数 b<input id="param-b" type="number" value="1" min="0"></label>
+          <button id="param-run" type="button">この値を計算</button>
+        </div>
+        <p id="param-result" class="definition" aria-live="polite"></p>
+      </details>
       <div id="full-content" hidden>
-        <p class="definition">行は全既約指標、列は冪単元に限らない全共役類です。値は GAP の円分数の正確な表記です。列見出しに元の位数と中心化群の位数を表示します。現段階では GAP の既知表を表示しており、全セルを画面の Green 関数から導出したとは主張しません。</p>
+        <p class="definition">行は全既約指標、列は冪単元に限らない全共役類です。値は円分数の正確な表記です。各セルを Green 関数と Deligne–Lusztig 指標の式から計算し、GAP の既知表と全セル照合しています。</p>
         <p id="full-relation" class="definition"></p>
         <div class="toolbar">
           <label>指標<select id="full-row"></select></label>
@@ -168,7 +182,12 @@
     renderTable();
   }
   function render(data) {
-    result = data; $('results').hidden = false;
+    result = data; fullTable = null; $('results').hidden = false;
+    $('full-section').hidden = data.kind !== 'gl' || data.n !== 2;
+    if (!$('full-section').hidden) {
+      $('parameter-panel').open = data.q > 13;
+      $('param-result').textContent = '';
+    }
     $('result-title').textContent = data.group;
     $('summary').textContent = `標数 ${data.characteristic} ／ 幾何的冪単類 ${data.geometricClasses.length} 個 ／ Springer 対応 ${data.coverage} 組 ／ 系列 ${data.series.length} 個`;
     const exceptional = data.kind === 'g2';
@@ -217,7 +236,7 @@
     if (!fullTable) return;
     const i = Number($('full-row').value), j = Number($('full-column').value);
     const r = fullTable.rows[i], c = fullTable.columns[j];
-    $('full-value').innerHTML = `${escapeHTML(r.name)}（次数 ${escapeHTML(r.degree)}）の ${escapeHTML(c.name)} における値<strong>${escapeHTML(r.values[j])}</strong><span class="hint">共役類の元の位数 ${escapeHTML(c.elementOrder)} ／ 中心化群の位数 ${escapeHTML(c.centralizerOrder)}</span>`;
+    $('full-value').innerHTML = `${escapeHTML(r.name)}（次数 ${escapeHTML(r.degree)}）の ${escapeHTML(c.name)} における値<strong>${escapeHTML(r.values[j])}</strong><span class="hint">共役類の元の位数 ${escapeHTML(c.elementOrder)} ／ 中心化群の位数 ${escapeHTML(c.centralizerOrder)}</span><div class="definition">${gl2Derivation(r,c,j)}</div>`;
     const mode = $('full-view').value;
     const count = mode === 'row' ? fullTable.columns.length : fullTable.rows.length;
     fullOffset = Math.min(fullOffset, Math.floor((count-1)/15)*15);
@@ -228,6 +247,70 @@
     $('full-table').innerHTML = mode === 'row'
       ? `<table><thead><tr><th scope="col">共役類</th><th scope="col">元の位数</th><th scope="col">中心化群の位数</th><th scope="col">${escapeHTML(r.name)} の値</th></tr></thead><tbody>${entries.map(k => { const cl=fullTable.columns[k]; return `<tr><th scope="row"><button type="button" data-full-col="${k}">${escapeHTML(cl.name)}</button></th><td>${escapeHTML(cl.elementOrder)}</td><td>${escapeHTML(cl.centralizerOrder)}</td><td>${escapeHTML(r.values[k])}</td></tr>`; }).join('')}</tbody></table>`
       : `<table><thead><tr><th scope="col">指標</th><th scope="col">次数</th><th scope="col">${escapeHTML(c.name)} での値</th></tr></thead><tbody>${entries.map(k => { const ch=fullTable.rows[k]; return `<tr><th scope="row"><button type="button" data-full-row="${k}">${escapeHTML(ch.name)}</button></th><td>${escapeHTML(ch.degree)}</td><td>${escapeHTML(ch.values[j])}</td></tr>`; }).join('')}</tbody></table>`;
+  }
+  function gl2Derivation(r, c, j) {
+    if (result.kind !== 'gl' || result.n !== 2 || !r.parameter || !c.parameter) {
+      return 'この値の Green 関数からの導出は未実装です。GAP の既知表による参照値として表示しています。';
+    }
+    const q = result.q, [family, charParam] = r.parameter, [classType, classParam] = c.parameter;
+    const classText = classType === 1 ? `s=ω^${classParam} I、u=1。中心化群は GL₂。Green 値は Q分裂(1)=${q+1}、Q非分裂(1)=${1-q}。` :
+      classType === 2 ? `s=ω^${classParam} I、u は正則冪単。中心化群は GL₂。Green 値は Q分裂(u)=Q非分裂(u)=1。` :
+      classType === 3 ? `s=diag(ω^${classParam[0]},ω^${classParam[1]})、u=1。中心化群は分裂トーラス、その Green 値は 1。` :
+      `s の固有値は γ^${classParam} と γ^${q*classParam}、u=1。中心化群は非分裂トーラス、その Green 値は 1。`;
+    const familyText = family === 1 ? `行は行列式指標 δ_${charParam}。χ=(R分裂(δ⊗δ)+R非分裂(δ∘Norm))/2。` :
+      family === 2 ? `行は Steinberg 指標の行列式捻り δ_${charParam}。χ=(R分裂(δ⊗δ)−R非分裂(δ∘Norm))/2。` :
+      family === 3 ? `行は主系列 Ind_B^G(α_${charParam[0]}⊗α_${charParam[1]})。χ=R分裂(α⊗β)。` :
+      `行は非分裂トーラスの正則指標 θ_${charParam} に対応するカスピダル指標。χ=−R非分裂(θ)。`;
+    const z = `ζ_${q-1}`, Z = `ζ_${q*q-1}`;
+    const exp = (mod, ...factors) => factors.reduce((v, factor) => v * BigInt(factor), 1n) % BigInt(mod);
+    let splitFormula = '0', nonsplitFormula = '0';
+    if (family <= 2) {
+      const k = charParam;
+      if (classType === 1) { splitFormula = `(${q}+1)${z}^${exp(q-1,2,k,classParam)}`; nonsplitFormula = `−(${q}−1)${z}^${exp(q-1,2,k,classParam)}`; }
+      if (classType === 2) { splitFormula = `${z}^${exp(q-1,2,k,classParam)}`; nonsplitFormula = splitFormula; }
+      if (classType === 3) splitFormula = `2${z}^${exp(q-1,k,classParam[0]+classParam[1])}`;
+      if (classType === 4) nonsplitFormula = `2${z}^${exp(q-1,k,classParam)}`;
+    } else if (family === 3) {
+      const [k,l] = charParam;
+      if (classType === 1) splitFormula = `(${q}+1)${z}^${exp(q-1,k+l,classParam)}`;
+      if (classType === 2) splitFormula = `${z}^${exp(q-1,k+l,classParam)}`;
+      if (classType === 3) splitFormula = `${z}^${exp(q-1,k,classParam[0])+exp(q-1,l,classParam[1])} + ${z}^${exp(q-1,k,classParam[1])+exp(q-1,l,classParam[0])}`;
+    } else {
+      const l = charParam;
+      if (classType === 1) nonsplitFormula = `−(${q}−1)${z}^${exp(q-1,l,classParam)}`;
+      if (classType === 2) nonsplitFormula = `${z}^${exp(q-1,l,classParam)}`;
+      if (classType === 4) nonsplitFormula = `${Z}^${exp(q*q-1,l,classParam)} + ${Z}^${exp(q*q-1,l,q,classParam)}`;
+    }
+    const [split, nonsplit] = r.traces?.[j] ?? [splitFormula, nonsplitFormula];
+    const finalValue = r.traces ? ` = ${r.values[j]}` : '';
+    const arithmetic = family === 1 ? `(${split} + (${nonsplit}))/2${finalValue}` :
+      family === 2 ? `(${split} − (${nonsplit}))/2${finalValue}` :
+      family === 3 ? `${split}${finalValue}` : `−(${nonsplit})${finalValue}`;
+    return `<p>${escapeHTML(classText)} ω は 𝔽q× の生成元、γ は 𝔽q²× の生成元です。</p><p>${escapeHTML(familyText)}</p><p>使う項：R分裂 = ${escapeHTML(splitFormula)}、R非分裂 = ${escapeHTML(nonsplitFormula)}。</p><p>${r.traces ? '円分数を簡約' : '正確な円分数式'}：R分裂 = ${escapeHTML(split)}、R非分裂 = ${escapeHTML(nonsplit)}。したがって ${escapeHTML(arithmetic)}。</p>`;
+  }
+  function calculateParameterValue() {
+    if (!result || result.kind !== 'gl' || result.n !== 2) return;
+    const q = result.q, family = Number($('param-family').value), type = Number($('param-class').value);
+    const read = id => { const v = Number($(id).value); if (!Number.isSafeInteger(v) || v < 0) throw Error('指数は 0 以上の整数を指定してください。'); return v; };
+    try {
+      const k = read('param-k'), l = read('param-l'), a = read('param-a'), b = read('param-b');
+      if (family <= 2 && k >= q-1) throw Error(`k は 0～${q-2} です。`);
+      if (family === 3 && (k >= q-1 || l >= q-1 || k === l)) throw Error(`主系列では 0～${q-2} の相異なる k,l を指定してください。`);
+      const order = q*q-1;
+      if (family === 4 && (l < 1 || l >= order || l % (q+1) === 0)) throw Error(`カスピダル系列では 1～${order-1} で (q+1) の倍数でない l を指定してください。`);
+      if (type <= 2 && a >= q-1) throw Error(`a は 0～${q-2} です。`);
+      if (type === 3 && (a >= q-1 || b >= q-1 || a === b)) throw Error(`相異なる固有値には 0～${q-2} の相異なる a,b を指定してください。`);
+      if (type === 4 && (a < 1 || a >= order || a % (q+1) === 0)) throw Error(`非分裂類では 1～${order-1} で (q+1) の倍数でない a を指定してください。`);
+      const cp = [family, family === 3 ? [k,l] : family === 4 ? l : k];
+      const gp = [type, type === 3 ? [a,b] : a];
+      const rr = fullTable?.rows.find(r => JSON.stringify(r.parameter) === JSON.stringify(cp));
+      const jj = fullTable?.columns.findIndex(c => JSON.stringify(c.parameter) === JSON.stringify(gp)) ?? -1;
+      const cc = jj >= 0 ? fullTable.columns[jj] : {parameter:gp};
+      const value = rr && jj >= 0 ? rr.values[jj] : '下の式で与えられる正確な円分数';
+      const matched = rr && jj >= 0;
+      const row = matched ? rr : {parameter:cp, values:[value]};
+      $('param-result').innerHTML = `${matched ? `<strong>χ(g) = ${escapeHTML(value)}</strong>` : ''}${gl2Derivation(row,cc,matched ? jj : 0)}`;
+    } catch(e) { $('param-result').textContent = e.message; }
   }
   async function loadFull(group, n, q) {
     $('full-content').hidden = true; fullTable = null;
@@ -279,6 +362,7 @@
     a.download = `full-${result.kind}-${result.n}-q${result.q}.csv`;
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
+  $('param-run').addEventListener('click', calculateParameterValue);
   $('series-filter').addEventListener('change', () => result && renderTable());
   $('csv').addEventListener('click', () => {
     const t = result.tables.find(t => t.key === selected);
