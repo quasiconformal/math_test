@@ -60,6 +60,56 @@ fi;
 if Length(irr) <> Length(names) then
   Error("character table is not square");
 fi;
+
+# GL(2,q): derive each cell independently using the two Deligne--Lusztig
+# characters.  On scalar and Jordan classes their Green functions are
+# (q+1,1) for the split torus and (-(q-1),1) for the nonsplit torus.
+DeriveGL2 := function(cp, gp)
+  local family, cl, a, b, k, l, m, z, split, nonsplit, value;
+  family := cp[1]; cl := gp[1];
+  split := 0; nonsplit := 0;
+  if family = 1 or family = 2 then
+    k := cp[2];
+    if cl = 1 then
+      m := gp[2]; z := E(q-1)^(2*k*m);
+      split := (q+1)*z; nonsplit := -(q-1)*z;
+    elif cl = 2 then
+      m := gp[2]; z := E(q-1)^(2*k*m);
+      split := z; nonsplit := z;
+    elif cl = 3 then
+      a := gp[2][1]; b := gp[2][2];
+      split := 2*E(q-1)^(k*(a+b));
+    else
+      m := gp[2]; nonsplit := 2*E(q-1)^(k*m);
+    fi;
+    if family = 1 then value := (split+nonsplit)/2;
+    else value := (split-nonsplit)/2; fi;
+  elif family = 3 then
+    k := cp[2][1]; l := cp[2][2];
+    if cl = 1 then
+      split := (q+1)*E(q-1)^((k+l)*gp[2]);
+    elif cl = 2 then
+      split := E(q-1)^((k+l)*gp[2]);
+    elif cl = 3 then
+      a := gp[2][1]; b := gp[2][2];
+      split := E(q-1)^(k*a+l*b)+E(q-1)^(k*b+l*a);
+    fi;
+    value := split;
+  else
+    l := cp[2];
+    if cl = 1 then
+      nonsplit := -(q-1)*E(q-1)^(l*gp[2]);
+    elif cl = 2 then
+      nonsplit := E(q-1)^(l*gp[2]);
+    elif cl = 4 then
+      m := gp[2];
+      nonsplit := E(q^2-1)^(l*m)+E(q^2-1)^(l*q*m);
+    fi;
+    value := -nonsplit;
+  fi;
+  return rec(value:=value, split:=split, nonsplit:=nonsplit);
+end;
+
 Print("BEGIN_FULL_TABLE_JSON\n{");
 Print("\"source\":"); JsonQuote(source);
 Print(",\"order\":"); JsonQuote(String(Size(tbl)));
@@ -87,9 +137,28 @@ for i in [1..Length(irr)] do
   Print(",\"values\":[");
   for j in [1..Length(names)] do
     if j > 1 then Print(","); fi;
-    JsonQuote(String(irr[i][j]));
+    if kind = "gl" and n = 2 then
+      trace := DeriveGL2(characterParameters[i], classParameters[j]);
+      if trace.value <> irr[i][j] then
+        Error("Green / Deligne--Lusztig derivation disagrees with CTblLib");
+      fi;
+      JsonQuote(String(trace.value));
+    else
+      JsonQuote(String(irr[i][j]));
+    fi;
   od;
-  Print("]}");
+  Print("]");
+  if kind = "gl" and n = 2 then
+    Print(",\"traces\":[");
+    for j in [1..Length(names)] do
+      if j > 1 then Print(","); fi;
+      trace := DeriveGL2(characterParameters[i], classParameters[j]);
+      Print("[\""); Print(String(trace.split)); Print("\",\"");
+      Print(String(trace.nonsplit)); Print("\"]");
+    od;
+    Print("]");
+  fi;
+  Print("}");
 od;
 Print("]}\nEND_FULL_TABLE_JSON\n");
 QUIT_GAP(0);
