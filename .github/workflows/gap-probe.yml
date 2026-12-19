@@ -19,7 +19,6 @@ jobs:
           MATH_Q: '5'
         run: |
           gap -q gap/full_table.g > full-table.json.log
-          python3 -c 'print(repr(open("full-table.json.log").read()[:400]))'
           python3 -c 'import json; s=open("full-table.json.log").read().split("BEGIN_FULL_TABLE_JSON\n",1)[1].split("\nEND_FULL_TABLE_JSON",1)[0]; d=json.loads(s); assert len(d["rows"]) == len(d["columns"]) == 24; assert d["order"] == "480"; print("GL2(5):", len(d["rows"]), "rows and columns")'
       - name: Export complete Sp4(5) table
         env:
@@ -29,3 +28,22 @@ jobs:
         run: |
           gap -q gap/full_table.g > full-table.json.log
           python3 -c 'import json; s=open("full-table.json.log").read().split("BEGIN_FULL_TABLE_JSON\n",1)[1].split("\nEND_FULL_TABLE_JSON",1)[0]; d=json.loads(s); assert len(d["rows"]) == len(d["columns"]) == 60; assert d["order"] == "9360000"; print("Sp4(5):", len(d["rows"]), "rows and columns")'
+      - name: Generate verified bundled character tables
+        run: |
+          mkdir -p data
+          for q in 2 3 4 5 7 8 9 11 13; do
+            for n in 1 2; do
+              MATH_GROUP=gl MATH_N="$n" MATH_Q="$q" gap -q gap/full_table.g > full-table.json.log
+              python3 -c 'import json,sys; s=open("full-table.json.log").read().split("BEGIN_FULL_TABLE_JSON\n",1)[1].split("\nEND_FULL_TABLE_JSON",1)[0]; d=json.loads(s); assert len(d["rows"]) == len(d["columns"]); json.dump(d,open(sys.argv[1],"w"),ensure_ascii=False,separators=(",",":"))' "data/full-gl-$n-$q.json"
+            done
+          done
+          for spec in gl:3:5 sp:2:5 g2:2:7; do
+            IFS=: read -r kind n q <<< "$spec"
+            MATH_GROUP="$kind" MATH_N="$n" MATH_Q="$q" gap -q gap/full_table.g > full-table.json.log
+            python3 -c 'import json,sys; s=open("full-table.json.log").read().split("BEGIN_FULL_TABLE_JSON\n",1)[1].split("\nEND_FULL_TABLE_JSON",1)[0]; d=json.loads(s); assert len(d["rows"]) == len(d["columns"]); json.dump(d,open(sys.argv[1],"w"),ensure_ascii=False,separators=(",",":"))' "data/full-$kind-$n-$q.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-character-tables
+          path: data/full-*.json
+          if-no-files-found: error
