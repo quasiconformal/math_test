@@ -62,7 +62,7 @@
       <label>q（素数冪）<input id="q" type="number" min="2" max="10000" value="5" required></label>
       <button class="primary" id="run" type="submit">計算する</button>
     </form>
-    <p class="hint">Sp₂ₙ は奇数 q。n の上限は 8。初回計算には時間がかかります。</p>
+    <p class="hint">Sp₂ₙ は奇数 q。n の上限は 8。同じ群・n・q の結果は保存し、次回以降と再起動後に再利用します。初回だけ計算に時間がかかります。</p>
     <p id="status" role="status" aria-live="polite">条件を選んで「計算する」を押してください。</p>
   </section>
   <div id="results" hidden>
@@ -145,7 +145,10 @@
       const response = await fetch(`/api/compute?group=${group}&n=${n}&q=${q}`);
       const data = await response.json();
       if (!response.ok) throw Error(data.error || '計算に失敗しました。');
-      render(data); $('status').textContent = '計算が完了しました。';
+      render(data);
+      const cache = response.headers.get('X-Result-Cache');
+      $('status').textContent = cache === 'memory' ? '保存済みの結果を再表示しました。' :
+        cache === 'disk' ? 'ディスクに保存済みの結果を読み込みました。' : '計算が完了し、結果を保存しました。';
     } catch (e) { $('status').className = 'error'; $('status').textContent = e.message; }
     finally { $('run').disabled = false; }
   });

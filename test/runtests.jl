@@ -55,5 +55,12 @@ response = request("/api/compute?group=gl&n=2&q=3")
 payload = JSON.parse(split(response, "\r\n\r\n"; limit=2)[2])
 @assert payload["coverage"] == 2
 @assert table(payload, "green")["formulas"][1][1] isa String
+repeated = request("/api/compute?group=gl&n=2&q=3")
+@assert occursin("X-Result-Cache: memory\r\n", repeated)
+@assert split(repeated, "\r\n\r\n"; limit=2)[2] == split(response, "\r\n\r\n"; limit=2)[2]
+empty!(RESULT_CACHE)
+from_disk = request("/api/compute?group=gl&n=2&q=3")
+@assert occursin("X-Result-Cache: disk\r\n", from_disk)
+@assert split(from_disk, "\r\n\r\n"; limit=2)[2] == split(response, "\r\n\r\n"; limit=2)[2]
 @assert startswith(request("/api/compute?group=sp&n=2&q=4"), "HTTP/1.1 400 Bad Request")
 println("GL_3(q=4,5), Sp_4(q=3,5): Springer and HTTP checks OK")

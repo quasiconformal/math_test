@@ -2,7 +2,50 @@
 # Local browser interface; listen only on the current computer.
 using Sockets
 using JSON
+using SHA
 include("generalized_green.jl")
+
+# Cache the complete JSON response across repeated requests and server restarts.
+# Changing the calculation code or locked dependencies changes the cache path.
+const CACHE_ROOT = joinpath(@__DIR__, ".cache")
+const CACHE_REVISION = bytes2hex(sha256(vcat(read(@__FILE__),
+    read(joinpath(@__DIR__, "generalized_green.jl")),
+    read(joinpath(@__DIR__, "Manifest.toml")))))
+const RESULT_CACHE = Dict{Tuple{String, Int, Int}, String}()
+
+function cached_result(kind::AbstractString, n::Int, q::Int)
+    key = (String(kind), n, q)
+    haskey(RESULT_CACHE, key) && return RESULT_CACHE[key], "memory"
+    path = joinpath(CACHE_ROOT, "$(CACHE_REVISION)-$kind-$n-$q.json")
+    if isfile(path)
+        try
+            body = read(path, String)
+            data = JSON.parse(body)
+            if data["n"] == n && data["q"] == q &&
+               data["group"] == (kind == "gl" ? "GL_$n(F_$q)" : "Sp_$(2n)(F_$q)")
+                RESULT_CACHE[key] = body
+                return body, "disk"
+            end
+        catch ex
+            @warn "Cached result cannot be read; recalculating" path exception=(ex, catch_backtrace())
+        end
+    end
+    body = JSON.json(compute_data(kind, n, q))
+    RESULT_CACHE[key] = body
+    try
+        mkpath(CACHE_ROOT)
+        temporary = tempname(CACHE_ROOT)
+        try
+            write(temporary, body)
+            mv(temporary, path; force=true)
+        finally
+            isfile(temporary) && rm(temporary)
+        end
+    catch ex
+        @warn "Could not persist computed result" path exception=(ex, catch_backtrace())
+    end
+    return body, "miss"
+end
 
 function value_string(x, q::Int)
     if x isa AbstractFloat && isfinite(x) && isinteger(x)
@@ -212,10 +255,12 @@ function compute_data(kind::AbstractString, n::Int, q::Int)
                 "coverage" => length(assigned), "tables" => tables)
 end
 
-function reply(socket, status::String, body::String; content_type="application/json; charset=utf-8")
+function reply(socket, status::String, body::String;
+               content_type="application/json; charset=utf-8", cache_status=nothing)
     write(socket, "HTTP/1.1 $status\r\nContent-Type: $content_type\r\n" *
                   "Content-Length: $(ncodeunits(body))\r\nCache-Control: no-store\r\n" *
-                  "Connection: close\r\nX-Content-Type-Options: nosniff\r\n\r\n")
+                  "Connection: close\r\nX-Content-Type-Options: nosniff\r\n" *
+                  (cache_status === nothing ? "" : "X-Result-Cache: $cache_status\r\n") * "\r\n")
     write(socket, body)
 end
 
@@ -226,9 +271,9 @@ function handle(socket)
         m = match(r"^GET /api/compute\?group=(gl|sp)&n=([0-9]+)&q=([0-9]+) HTTP/1\.[01]\r?$", line)
         if m !== nothing
             try
-                data = compute_data(m.captures[1], parse(Int, m.captures[2]),
-                                    parse(Int, m.captures[3]))
-                reply(socket, "200 OK", JSON.json(data))
+                body, source = cached_result(m.captures[1], parse(Int, m.captures[2]),
+                                             parse(Int, m.captures[3]))
+                reply(socket, "200 OK", body; cache_status=source)
             catch ex
                 reply(socket, "400 Bad Request", JSON.json(Dict("error" => sprint(showerror, ex))))
             end
