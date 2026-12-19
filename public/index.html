@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Springer 対応と一般 Green 関数</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, "Yu Gothic", Meiryo, sans-serif; color: #213349; background: #f4f7fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #112b46; color: white; padding: 24px max(24px, calc((100vw - 1200px)/2)); }
+    h1 { font-size: 1.5rem; margin: 0 0 7px; }
+    header p { margin: 0; color: #cbd9e8; }
+    main { max-width: 1200px; margin: 24px auto; padding: 0 20px 48px; }
+    .card { background: white; border: 1px solid #dbe3ed; border-radius: 12px; box-shadow: 0 4px 16px #17324a0c; padding: 20px; margin-bottom: 18px; }
+    form, .toolbar { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; }
+    label { display: grid; gap: 6px; font-weight: 650; }
+    input, select, button { font: inherit; padding: 9px 11px; border: 1px solid #b8c8d8; border-radius: 7px; background: white; color: #213349; }
+    input[type=number] { width: 110px; }
+    button { cursor: pointer; }
+    button.primary, .tabs button.active { background: #126692; color: white; border-color: #126692; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .hint { font-size: .9rem; color: #52677b; }
+    #status { min-height: 24px; margin: 14px 0 0; }
+    #status.error { color: #a32020; }
+    h2 { font-size: 1.2rem; margin: 0 0 12px; }
+    h3 { font-size: 1.04rem; margin: 0 0 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .subcard { border: 1px solid #dae3ee; border-radius: 9px; padding: 14px; }
+    .subcard p { margin: 6px 0; }
+    .pairs { margin: 9px 0 0; padding-left: 21px; }
+    .pairs li { margin: 4px 0; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 16px; }
+    .tablewrap { max-width: 100%; max-height: 68vh; overflow: auto; border: 1px solid #d7e0ea; border-radius: 7px; }
+    table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 12px; border-bottom: 1px solid #e5ebf2; border-right: 1px solid #e5ebf2; white-space: nowrap; text-align: right; }
+    th { background: #eaf1f8; font-weight: 650; }
+    thead th { position: sticky; top: 0; z-index: 2; }
+    th:first-child { position: sticky; left: 0; text-align: left; z-index: 1; }
+    thead th:first-child { z-index: 3; }
+    tr:hover td, tr:hover th:first-child { outline: 2px solid #6da8ce; outline-offset: -2px; }
+    .legend { display: inline-block; width: 95px; height: 12px; background: linear-gradient(90deg,#c45d68,#fff,#3c80bd); border: 1px solid #d0d7df; vertical-align: middle; margin-right: 6px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<header><h1>一般 Springer 対応・一般 Green 関数</h1><p>GLₙ と Sp₂ₙ の計算例をブラウザで調べる</p></header>
+<main>
+  <section class="card" aria-label="計算条件">
+    <form id="form">
+      <label>群<select id="group"><option value="gl">GLₙ</option><option value="sp">Sp₂ₙ</option></select></label>
+      <label>n<input id="n" type="number" min="1" max="8" value="3" required></label>
+      <label>q（素数冪）<input id="q" type="number" min="2" max="10000" value="5" required></label>
+      <button class="primary" id="run" type="submit">計算する</button>
+    </form>
+    <p class="hint">Sp₂ₙ は奇数 q。n の上限は 8。初回計算には時間がかかります。</p>
+    <p id="status" role="status" aria-live="polite">条件を選んで「計算する」を押してください。</p>
+  </section>
+  <div id="results" hidden>
+    <section class="card"><h2 id="result-title"></h2><p id="summary" class="hint"></p></section>
+    <section class="card"><h2>幾何的冪単類と局所系</h2><div id="classes" class="grid"></div></section>
+    <section class="card"><h2>一般 Springer 対応</h2><p class="hint">各系列の Levi とカスピダルデータ、および相対 Weyl 群の既約指標との対応を表示します。</p><div id="series" class="grid"></div></section>
+    <section class="card">
+      <h2>値の表</h2>
+      <p class="hint">列は有限群の有理冪単共役類です。色は数値の絶対値を対数尺度で表し、青が正、赤が負、白が 0 です。最終表の行は冪単既約指標だけです。</p>
+      <div id="tabs" class="tabs" role="tablist"></div>
+      <div class="toolbar">
+        <label>行名で絞る<input id="filter" type="search" placeholder="指標・Weyl 類"></label>
+        <label>系列<select id="series-filter"><option value="all">すべて</option></select></label>
+        <button id="csv" type="button">表示中の表を CSV で保存</button>
+        <span class="hint"><span class="legend"></span>負 → 0 → 正</span>
+      </div>
+      <p id="table-description" class="hint"></p>
+      <div id="table" class="tablewrap"></div>
+    </section>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  let result = null, selected = '';
+  const escapeHTML = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function color(value, maximum) {
+    const x = Number(value);
+    if (!Number.isFinite(x) || x === 0 || maximum <= 0) return '';
+    const opacity = Math.max(.10, .62 * Math.log1p(Math.abs(x)) / Math.log1p(maximum));
+    return `background-color:rgba(${x < 0 ? '195,72,84' : '42,115,179'},${opacity.toFixed(3)})`;
+  }
+  function renderTable() {
+    const t = result.tables.find(t => t.key === selected);
+    $('table-description').textContent = `${t.title}：${t.rows.length} 行 × ${t.columns.length} 列（q=${result.q}）`;
+    const filter = $('filter').value.trim().toLowerCase();
+    const series = $('series-filter').value;
+    const max = Math.max(0, ...t.numeric.flat().map(v => Math.abs(v)).filter(Number.isFinite));
+    const head = `<thead><tr><th scope="col">行 / 有理冪単類</th>${t.columns.map(c => `<th scope="col">${escapeHTML(c)}</th>`).join('')}</tr></thead>`;
+    const body = t.rows.map((name, i) => {
+      if (!name.toLowerCase().includes(filter) || (series !== 'all' && String(t.rowSeries[i]) !== series)) return '';
+      return `<tr><th scope="row">${escapeHTML(name)}${t.rowSeries[i] ? ` <small>系列 ${t.rowSeries[i]}</small>` : ''}</th>${t.values[i].map((v,j) => `<td style="${color(t.numeric[i][j],max)}" title="${escapeHTML(v)}">${escapeHTML(v)}</td>`).join('')}</tr>`;
+    }).join('');
+    $('table').innerHTML = `<table>${head}<tbody>${body}</tbody></table>`;
+  }
+  function choose(key) {
+    selected = key;
+    for (const b of $('tabs').children) { b.classList.toggle('active', b.dataset.key === key); b.setAttribute('aria-selected', String(b.dataset.key === key)); }
+    const t = result.tables.find(t => t.key === key);
+    $('series-filter').innerHTML = '<option value="all">すべて</option>' + [...new Set(t.rowSeries)].map(i => `<option value="${i}">系列 ${i}</option>`).join('');
+    $('series-filter').disabled = !t.rowSeries.length;
+    $('filter').value = '';
+    renderTable();
+  }
+  function render(data) {
+    result = data; $('results').hidden = false;
+    $('result-title').textContent = data.group;
+    $('summary').textContent = `標数 ${data.characteristic} ／ 幾何的冪単類 ${data.geometricClasses.length} 個 ／ Springer 対応 ${data.coverage} 組 ／ 系列 ${data.series.length} 個`;
+    $('classes').innerHTML = data.geometricClasses.map(c => `<div class="subcard"><h3>${escapeHTML(c.name)}</h3><p>局所系：${c.localSystems.map(escapeHTML).join('、')}</p></div>`).join('');
+    $('series').innerHTML = data.series.map(s => `<div class="subcard"><h3>系列 ${s.index}</h3><p>${escapeHTML(s.cuspidalDatum)}</p><p>Levi の単純根：${escapeHTML(s.leviIndices)}</p><p>相対 Weyl 群：${escapeHTML(s.relativeWeylGroup)}</p><ol class="pairs">${s.correspondences.map(p => `<li>${escapeHTML(p.weylIrrep)} ↔ (${escapeHTML(p.unipotentClass)}, ${escapeHTML(p.localSystem)})</li>`).join('')}</ol></div>`).join('');
+    $('tabs').innerHTML = '';
+    for (const t of data.tables) { const b = document.createElement('button'); b.type='button'; b.setAttribute('role','tab'); b.dataset.key=t.key; b.textContent=t.title; b.addEventListener('click',()=>choose(t.key)); $('tabs').appendChild(b); }
+    choose('characters');
+  }
+  $('form').addEventListener('submit', async event => {
+    event.preventDefault(); $('run').disabled = true; $('status').className = ''; $('status').textContent = '計算中です…';
+    try {
+      const group = $('group').value, n = Number($('n').value), q = Number($('q').value);
+      if (!Number.isInteger(n) || n < 1 || n > 8 || !Number.isInteger(q) || q < 2 || q > 10000) throw Error('n と q の範囲を確認してください。');
+      const response = await fetch(`/api/compute?group=${group}&n=${n}&q=${q}`);
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || '計算に失敗しました。');
+      render(data); $('status').textContent = '計算が完了しました。';
+    } catch (e) { $('status').className = 'error'; $('status').textContent = e.message; }
+    finally { $('run').disabled = false; }
+  });
+  $('filter').addEventListener('input', () => result && renderTable());
+  $('series-filter').addEventListener('change', () => result && renderTable());
+  $('csv').addEventListener('click', () => {
+    const t = result.tables.find(t => t.key === selected);
+    const quote = v => `"${String(v).replaceAll('"','""')}"`;
+    const rows = [['行 / 有理冪単類', ...t.columns], ...t.rows.map((name,i) => [name, ...t.values[i]])];
+    const blob = new Blob(['\ufeff' + rows.map(row => row.map(quote).join(',')).join('\r\n')], {type:'text/csv;charset=utf-8'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${selected}-${$('group').value}-${result.n}-q${result.q}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+</script>
+</body>
+</html>

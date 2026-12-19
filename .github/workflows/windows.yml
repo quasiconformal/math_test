@@ -1,0 +1,19 @@
+name: Windows Julia calculation
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  examples:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.10'
+      - name: Install locked dependencies using PowerShell
+        shell: pwsh
+        run: .\setup.ps1 -SkipJuliaInstall
+      - name: Check GL and Sp calculations
+        shell: pwsh
+        run: julia --project=. .\test\runtests.jl
