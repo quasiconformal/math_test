@@ -33,11 +33,15 @@
 3. コマンド行で確認する場合は、Juliaup 利用時に次を実行します。
 
    ```powershell
-   julia +1.10 --project=. .\generalized_green.jl gl 3 5
-   julia +1.10 --project=. .\generalized_green.jl sp 2 5
+   julia +1.10 --pkgimages=no --project=. .\generalized_green.jl gl 3 5
+   julia +1.10 --pkgimages=no --project=. .\generalized_green.jl sp 2 5
    ```
 
    Juliaup を利用しない場合は `+1.10` を外します。最初の引数は `gl` または `sp`、次が \(n\)、最後が有限体の元の個数 \(q\) です。`sp 2 5` は \(\mathrm{Sp}_4(\mathbf F_5)\) を意味します。\(q\) は素数冪を指定します。現段階では \(\mathrm{Sp}_{2n}\) に対して \(q\) を奇数に限定します。ブラウザ画面では計算量のため \(n\leq 8\)、\(q\leq 10000\) としています。
+
+### Smart App Control により事前コンパイルが止まる場合
+
+Julia のパッケージキャッシュに作られる未署名の DLL がブロックされる場合があります。`setup.ps1` と `start.ps1` は `--pkgimages=no` を使用し、この DLL キャッシュを作成・読み込みせずに実行します。既に Julia を導入している場合は、リポジトリで `git pull` してから `setup.ps1` を再実行してください。起動時のコンパイルは遅くなる場合があります。Smart App Control を無効にする操作は必要ありません。
 
 ## 出力の読み方
 

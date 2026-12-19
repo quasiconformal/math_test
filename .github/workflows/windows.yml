@@ -16,4 +16,4 @@ jobs:
         run: .\setup.ps1 -SkipJuliaInstall
       - name: Check GL and Sp calculations
         shell: powershell
-        run: julia --project=. .\test\runtests.jl
+        run: julia --pkgimages=no --project=. .\test\runtests.jl

@@ -28,8 +28,10 @@ Push-Location $PSScriptRoot
 try {
     & $juliaPath @channel -e 'VERSION.major == 1 && VERSION.minor == 10 || exit(1)'
     if ($LASTEXITCODE -ne 0) { throw 'この環境では Julia 1.10 を使用してください。' }
-    & $juliaPath @channel --project=. -e 'using Pkg; Pkg.instantiate()'
-    if ($LASTEXITCODE -ne 0) { throw "依存パッケージの導入に失敗しました (exit code $LASTEXITCODE)。" }
+    # Julia's native-code package caches are unsigned DLLs. Smart App Control
+    # may block them, so use the portable .ji cache and check actual imports.
+    & $juliaPath @channel --pkgimages=no --project=. -e 'using Pkg; Pkg.instantiate(); using Chevie, JSON'
+    if ($LASTEXITCODE -ne 0) { throw "依存パッケージの導入または読み込みに失敗しました (exit code $LASTEXITCODE)。" }
 }
 finally { Pop-Location }
 
