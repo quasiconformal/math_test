@@ -45,6 +45,12 @@ sp = compute_data("sp", 2, 5)
 sp_other = compute_data("sp", 2, 3)
 @assert sp_other["characteristic"] == 3 && sp_other["coverage"] == 7
 
+# The derivation code uses each relative Weyl group; it has no Sp4 table.
+sp6 = compute_data("sp", 3, 5)
+@assert sp6["coverage"] > sp["coverage"] && length(sp6["series"]) > 1
+@assert length(sp6["derivations"]["greenFromIC"]) ==
+        length(table(sp6, "green")["rows"])
+
 g2 = compute_data("g2", 2, 7)
 @assert g2["kind"] == "g2" && g2["group"] == "G₂(F_7)"
 @assert length(g2["series"]) >= 2 && g2["coverage"] > 6
