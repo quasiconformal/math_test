@@ -12,8 +12,8 @@ jobs:
         with:
           version: '1.10'
       - name: Install locked dependencies using PowerShell
-        shell: pwsh
+        shell: powershell
         run: .\setup.ps1 -SkipJuliaInstall
       - name: Check GL and Sp calculations
-        shell: pwsh
+        shell: powershell
         run: julia --project=. .\test\runtests.jl

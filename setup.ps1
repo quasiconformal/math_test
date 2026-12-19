@@ -26,7 +26,7 @@ if (Get-Command juliaup -ErrorAction SilentlyContinue) {
 
 Push-Location $PSScriptRoot
 try {
-    & $juliaPath @channel -e 'VERSION >= v"1.10" && VERSION < v"1.11" || error("Julia 1.10 が必要です")'
+    & $juliaPath @channel -e 'VERSION.major == 1 && VERSION.minor == 10 || exit(1)'
     if ($LASTEXITCODE -ne 0) { throw 'この環境では Julia 1.10 を使用してください。' }
     & $juliaPath @channel --project=. -e 'using Pkg; Pkg.instantiate()'
     if ($LASTEXITCODE -ne 0) { throw "依存パッケージの導入に失敗しました (exit code $LASTEXITCODE)。" }
