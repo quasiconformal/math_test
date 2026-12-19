@@ -230,7 +230,7 @@ function checked_transform(coefficients, source, target, title)
     for i in axes(target, 1), j in axes(target, 2)
         actual = sum(coefficients[i, k] * source[k, j] for k in axes(source, 1))
         same_value(actual, target[i, j]) ||
-            error("$title: 行 $i、列 $j の導出値が Chevie の値と一致しません")
+            error("$title: 行 $(i)、列 $(j) の導出値が Chevie の値と一致しません")
     end
 end
 
