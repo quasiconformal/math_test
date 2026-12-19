@@ -7,6 +7,7 @@ fi;
 if LoadPackage("io") = fail then
   Error("IO package is required to read the requested group");
 fi;
+SetPrintFormattingStatus("*stdout*", false);
 
 kind := IO_getenv("MATH_GROUP");
 n := Int(IO_getenv("MATH_N"));

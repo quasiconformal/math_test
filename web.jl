@@ -12,6 +12,62 @@ const CACHE_REVISION = bytes2hex(sha256(vcat(read(@__FILE__),
     read(joinpath(@__DIR__, "generalized_green.jl")),
     read(joinpath(@__DIR__, "Manifest.toml")))))
 const RESULT_CACHE = Dict{Tuple{String, Int, Int}, String}()
+const FULL_TABLE_CACHE = Dict{Tuple{String, Int, Int}, String}()
+
+function full_table_result(kind::AbstractString, n::Int, q::Int)
+    key = (String(kind), n, q)
+    supported = (kind == "gl" && n == 1 && q <= 200) ||
+                (kind == "gl" && n == 2 && q <= 13) ||
+                (kind == "gl" && n == 3 && q == 5) ||
+                (kind == "sp" && n == 2 && q == 5) ||
+                (kind == "g2" && n == 2 && q == 7)
+    supported || return JSON.json(Dict("available" => false,
+        "reason" => "この (G,q) の全指標表は未実装です。GL₁(q≤200)、GL₂(q≤13)、GL₃(5)、Sp₄(5)、G₂(7) に対応します。")), "none"
+    haskey(FULL_TABLE_CACHE, key) && return FULL_TABLE_CACHE[key], "memory"
+    revision = bytes2hex(sha256(vcat(read(joinpath(@__DIR__, "gap", "full_table.g")),
+                                  codeunits(CACHE_REVISION))))
+    path = joinpath(CACHE_ROOT, "full-$revision-$kind-$n-$q.json")
+    if isfile(path)
+        try
+            body = read(path, String)
+            data = JSON.parse(body)
+            if data["available"] == true && length(data["rows"]) == length(data["columns"])
+                FULL_TABLE_CACHE[key] = body
+                return body, "disk"
+            end
+        catch ex
+            @warn "Could not read cached character table" path exception=(ex, catch_backtrace())
+        end
+    end
+    gap = get(ENV, "GAP_EXECUTABLE", something(Sys.which("gap"), ""))
+    isempty(gap) && return JSON.json(Dict("available" => false,
+        "reason" => "全指標表の計算には GAP と CTblLib が必要です。GAP_EXECUTABLE に GAP 実行ファイルのパスを設定してください。")), "none"
+    command = addenv(`$gap -q $(joinpath(@__DIR__, "gap", "full_table.g"))`,
+                     "MATH_GROUP" => String(kind), "MATH_N" => string(n), "MATH_Q" => string(q))
+    output = read(command, String)
+    if occursin("FULL_TABLE_UNAVAILABLE", output)
+        error("GAP は指定された群の全指標表を提供していません")
+    end
+    m = match(r"BEGIN_FULL_TABLE_JSON\r?\n(.*?)\r?\nEND_FULL_TABLE_JSON"s, output)
+    m === nothing && error("GAP から全指標表を取得できませんでした: " * last(output, min(length(output), 400)))
+    data = JSON.parse(m.captures[1])
+    length(data["rows"]) == length(data["columns"]) || error("GAP の全指標表が正方形ではありません")
+    body = JSON.json(merge(data, Dict("available" => true)))
+    FULL_TABLE_CACHE[key] = body
+    try
+        mkpath(CACHE_ROOT)
+        temporary = tempname(CACHE_ROOT)
+        try
+            write(temporary, body)
+            mv(temporary, path; force=true)
+        finally
+            isfile(temporary) && rm(temporary)
+        end
+    catch ex
+        @warn "Could not persist character table" path exception=(ex, catch_backtrace())
+    end
+    return body, "miss"
+end
 
 function cached_result(kind::AbstractString, n::Int, q::Int)
     key = (String(kind), n, q)
@@ -292,6 +348,17 @@ function handle(socket)
             try
                 body, source = cached_result(m.captures[1], parse(Int, m.captures[2]),
                                              parse(Int, m.captures[3]))
+                reply(socket, "200 OK", body; cache_status=source)
+            catch ex
+                reply(socket, "400 Bad Request", JSON.json(Dict("error" => sprint(showerror, ex))))
+            end
+        elseif (m = match(r"^GET /api/full\?group=(gl|sp|g2)&n=([0-9]+)&q=([0-9]+) HTTP/1\.[01]\r?$", line)) !== nothing
+            try
+                n, q = parse(Int, m.captures[2]), parse(Int, m.captures[3])
+                1 <= n <= 8 && 2 <= q <= 10000 ||
+                    error("n または q が範囲外です")
+                prime_power(q)
+                body, source = full_table_result(m.captures[1], n, q)
                 reply(socket, "200 OK", body; cache_status=source)
             catch ex
                 reply(socket, "400 Bad Request", JSON.json(Dict("error" => sprint(showerror, ex))))

@@ -74,8 +74,18 @@
       <p class="definition">各系列の起点は Levi 部分群 L、その中の冪単類 <span class="math">C<sub>L</sub></span> とカスピダル局所系 <span class="math">ℰ<sub>L</sub></span> の組です。<span class="math">W<sub>G</sub>(L)=N<sub>G</sub>(L)/L</span> の既約表現と、G における組 <span class="math">(C<sub>λ</sub>,ℒ<sub>ρ</sub>)</span> との一対一対応を系列ごとに表示します。S<sub>k</sub> は k 文字の対称群、W(C<sub>k</sub>) と W(G₂) はそれぞれ C 型と G₂ 型の Weyl 群です。C 型の表現は分割の組で番号を付けます。</p>
       <div id="series" class="grid"></div></section>
     <section class="card"><h2>Green 関数と指標値の関係</h2>
-      <p class="definition">現在の「冪単既約指標の冪単元上の値」タブは、<strong>冪単既約指標だけを行、冪単共役類だけを列</strong>にした表です。<span class="math">G(𝔽<sub>q</sub>)</span> の全既約指標・全共役類の指標表は、まだ計算していません。</p>
+      <p class="definition">「冪単既約指標の冪単元上の値」タブは、<strong>冪単既約指標だけを行、冪単共役類だけを列</strong>にした表です。下の「全既約指標 × 全共役類」は GAP の既知表がある場合に表示します。両者の計算方法と対象は区別します。</p>
       <div id="relation" class="definition"></div>
+    </section>
+    <section class="card" id="full-section">
+      <h2>G(𝔽<sub>q</sub>) の全既約指標 × 全共役類</h2>
+      <p id="full-status" class="definition">指標表を読み込んでいます。</p>
+      <div id="full-content" hidden>
+        <p class="definition">行は全既約指標、列は冪単元に限らない全共役類です。値は GAP の円分数の正確な表記です。列見出しに元の位数と中心化群の位数を表示します。現段階では GAP の既知表を表示しており、全セルを画面の Green 関数から導出したとは主張しません。</p>
+        <p id="full-relation" class="definition"></p>
+        <label>行名・次数で絞る<input id="full-filter" type="search" placeholder="X.1 または次数"></label>
+        <div id="full-table" class="tablewrap"></div>
+      </div>
     </section>
     <section class="card">
       <h2>関数とその値</h2>
@@ -94,7 +104,7 @@
 </main>
 <script>
   const $ = id => document.getElementById(id);
-  let result = null, selected = '';
+  let result = null, selected = '', fullTable = null;
   function updateConditionHint() {
     const group = $('group').value;
     $('n').readOnly = group === 'g2';
@@ -159,6 +169,45 @@
     for (const t of data.tables) { const b = document.createElement('button'); b.type='button'; b.setAttribute('role','tab'); b.dataset.key=t.key; b.textContent=t.title; b.addEventListener('click',()=>choose(t.key)); $('tabs').appendChild(b); }
     choose('green');
   }
+  function renderFull(data) {
+    fullTable = data;
+    $('full-status').textContent = `${data.source} ／ 群の位数 ${data.order} ／ ${data.rows.length} 行 × ${data.columns.length} 列`;
+    $('full-content').hidden = false;
+    const q = result.q, p = result.characteristic;
+    const identity = data.columns.findIndex(c => c.elementOrder === '1');
+    const regular = result.kind === 'gl' && result.n === 2
+      ? data.columns.findIndex(c => c.elementOrder === String(p) && c.centralizerOrder === String(q * (q - 1))) : -1;
+    const unipotent = result.tables.find(t => t.key === 'characters');
+    const idU = unipotent.columns.indexOf('u(1,1)');
+    const regU = unipotent.columns.indexOf('u(2)');
+    if (identity >= 0 && regular >= 0 && idU >= 0 && regU >= 0) {
+      const matches = data.rows.map(r => {
+        const names = unipotent.rows.filter((_,i) => r.values[identity] === unipotent.values[i][idU] && r.values[regular] === unipotent.values[i][regU]);
+        return names.length ? `${r.name} → ${names.join(' / ')}` : '';
+      }).filter(Boolean);
+      $('full-relation').textContent = `GL₂ の冪単列：${data.columns[identity].name}（単位元）と ${data.columns[regular].name}（正則冪単元）。この２列を Chevie の Green 関数から得た冪単指標値と比較すると、${matches.slice(0, 8).join('、')}${matches.length > 8 ? `、ほか ${matches.length - 8} 行` : ''} が冪単元上で一致します。同じ制限を持つ行が複数あっても、全群上の指標が同じとは限りません。`;
+    } else {
+      $('full-relation').textContent = 'Green 関数の列とこの全指標表の冪単列を同定する検証は、まだ完了していません。表の列名をそのまま同一視しません。';
+    }
+    renderFullRows();
+  }
+  function renderFullRows() {
+    if (!fullTable) return;
+    const filter = $('full-filter').value.trim().toLowerCase();
+    const cols = fullTable.columns;
+    $('full-table').innerHTML = `<table><thead><tr><th scope="col">指標 / 共役類</th>${cols.map(c => `<th scope="col" title="元の位数 ${escapeHTML(c.elementOrder)}、中心化群の位数 ${escapeHTML(c.centralizerOrder)}">${escapeHTML(c.name)}<span class="specialized">位数 ${escapeHTML(c.elementOrder)}</span></th>`).join('')}</tr></thead><tbody>${fullTable.rows.filter(r => `${r.name} ${r.degree}`.toLowerCase().includes(filter)).map(r => `<tr><th scope="row">${escapeHTML(r.name)}<span class="specialized">次数 ${escapeHTML(r.degree)}</span></th>${r.values.map(v => `<td>${escapeHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  async function loadFull(group, n, q) {
+    $('full-content').hidden = true; fullTable = null;
+    $('full-status').textContent = '全指標表を読み込んでいます…';
+    try {
+      const response = await fetch(`/api/full?group=${group}&n=${n}&q=${q}`);
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error || '全指標表の取得に失敗しました。');
+      if (data.available) renderFull(data);
+      else $('full-status').textContent = data.reason;
+    } catch (e) { $('full-status').textContent = `全指標表：${e.message}`; }
+  }
   $('form').addEventListener('submit', async event => {
     event.preventDefault(); $('run').disabled = true; $('status').className = ''; $('status').textContent = '計算中です…';
     try {
@@ -168,6 +217,7 @@
       const data = await response.json();
       if (!response.ok) throw Error(data.error || '計算に失敗しました。');
       render(data);
+      await loadFull(group, n, q);
       const cache = response.headers.get('X-Result-Cache');
       $('status').textContent = cache === 'memory' ? '保存済みの結果を再表示しました。' :
         cache === 'disk' ? 'ディスクに保存済みの結果を読み込みました。' : '計算が完了し、結果を保存しました。';
@@ -175,6 +225,7 @@
     finally { $('run').disabled = false; }
   });
   $('filter').addEventListener('input', () => result && renderTable());
+  $('full-filter').addEventListener('input', renderFullRows);
   $('series-filter').addEventListener('change', () => result && renderTable());
   $('csv').addEventListener('click', () => {
     const t = result.tables.find(t => t.key === selected);
