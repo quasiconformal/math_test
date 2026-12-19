@@ -30,7 +30,9 @@ sp = compute_data("sp", 2, 5)
 @assert sp["series"][2]["cuspidal"]["levi"] == "Sp₂ × GL₁"
 @assert length(sp["derivations"]["greenFromIC"]) == 7
 @assert all(c -> c == 0, sp["derivations"]["greenFromIC"][6][1:5])
-@assert any(row -> any(c -> c != "0", row[6:7]),
+# The nonprincipal Springer series exists, but has zero coefficient in
+# the unipotent Lusztig series for Sp4.  Do not invent a contribution.
+@assert all(row -> all(c -> c == "0", row[6:7]),
             sp["derivations"]["charactersFromGreen"])
 @assert length(sp["derivations"]["charactersFromIC"]) == 6
 @assert any(c -> any(r -> r["label"] == "符号" && r["values"] == ["1", "-1"],
