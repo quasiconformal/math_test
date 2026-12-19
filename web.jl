@@ -22,7 +22,8 @@ function cached_result(kind::AbstractString, n::Int, q::Int)
             body = read(path, String)
             data = JSON.parse(body)
             if data["n"] == n && data["q"] == q &&
-               data["group"] == (kind == "gl" ? "GL_$n(F_$q)" : "Sp_$(2n)(F_$q)")
+               data["group"] == (kind == "gl" ? "GL_$n(F_$q)" :
+                                  kind == "sp" ? "Sp_$(2n)(F_$q)" : "G₂(F_$q)")
                 RESULT_CACHE[key] = body
                 return body, "disk"
             end
@@ -105,6 +106,7 @@ function relative_group_label(g)
     m !== nothing && return "S$(subscript(parse(Int, m.captures[1])+1))"
     m = match(r"coxgroup\(:B,(\d+)\)", label)
     m !== nothing && return "W(C$(subscript(m.captures[1])))"
+    label == "coxgroup(:G,2)" && return "W(G₂)"
     label == "coxgroup()" && return "{1}"
     return label
 end
@@ -125,11 +127,19 @@ function rational_label(uc, pair)
     return length(uc.classes[c].Au) == 1 ? "u$label" : "u$label; a$(subscript(a))"
 end
 
-function cuspidal_data(kind, n, s)
+function cuspidal_data(kind, n, s, uc)
     m = length(s[:levi])
     if m == 0
         return Dict("levi" => "T（分裂極大トーラス）", "class" => "{1}",
                     "localSystem" => "自明局所系")
+    end
+    if kind == "g2"
+        m == 2 && length(s[:locsys]) == 1 ||
+            error("G₂ のこのカスピダル系列はまだ表示できません")
+        c, rho = only(s[:locsys])
+        return Dict("levi" => "G₂", "class" => class_label(uc.classes[c]),
+                    "localSystem" => local_system_label(uc.classes[c], rho) *
+                                     "（下の成分群の指標値表を参照）")
     end
     kind == "sp" || error("GL_n にトーラス以外の系列は想定していません")
     d = cuspidal_d(m)
@@ -165,14 +175,20 @@ function matrix_table(key, title, rows, cols, values; q::Int, row_series=Int[], 
 end
 
 function compute_data(kind::AbstractString, n::Int, q::Int)
-    kind in ("gl", "sp") || error("群は gl または sp を指定してください")
+    kind in ("gl", "sp", "g2") || error("群は gl、sp、g2 のいずれかを指定してください")
     n >= 1 || error("n は 1 以上です")
     n <= 8 || error("この画面の計算上限は n=8 です")
     q <= 10000 || error("この画面の計算上限は q=10000 です")
     p = prime_power(q)
     qr = big(q)//1
     kind == "sp" && p == 2 && error("Sp の例では q は奇数の素数冪です")
-    group = kind == "gl" ? rootdatum(:gl, n) : rootdatum(:sp, 2n)
+    if kind == "g2"
+        n == 2 || error("G₂ の階数は 2 です")
+        p >= 5 || error("G₂ の例では標数 5 以上を指定してください")
+        q % 3 == 1 || error("G₂ の例では q ≡ 1 (mod 3) を指定してください")
+    end
+    group = kind == "gl" ? rootdatum(:gl, n) :
+            kind == "sp" ? rootdatum(:sp, 2n) : coxgroup(:G, 2)
     uc = UnipotentClasses(group, p)
     series = Vector{Any}()
     allpairs = Set((i, j) for (i, cl) in enumerate(uc.classes)
@@ -189,8 +205,8 @@ function compute_data(kind::AbstractString, n::Int, q::Int)
                               "unipotentClass" => class_label(uc.classes[c]),
                               "localSystem" => local_system_label(uc.classes[c], rho)))
         end
-        push!(series, Dict("index" => i, "cuspidalDatum" => cusp_pair(kind, n, s),
-                           "cuspidal" => cuspidal_data(kind, n, s),
+        push!(series, Dict("index" => i,
+                           "cuspidal" => cuspidal_data(kind, n, s, uc),
                            "leviIndices" => string(s[:levi]),
                            "relativeWeylGroup" => relative_group_label(s[:relgroup]),
                            "correspondences" => pairs))
@@ -201,6 +217,7 @@ function compute_data(kind::AbstractString, n::Int, q::Int)
     geometric = [Dict("name" => class_label(cl),
                       "componentGroup" => length(cl.Au) == 1 ? "{1}" :
                           length(cl.Au) == 2 ? "ℤ/2ℤ" :
+                          length(cl.Au) == 6 ? "S₃" :
                           (ispow2(length(cl.Au)) ? "(ℤ/2ℤ)$(superscript(trailing_zeros(length(cl.Au))))" :
                            string(cl.Au)),
                       "componentClasses" => [j == 1 ? "a₁（単位元）" :
@@ -209,7 +226,7 @@ function compute_data(kind::AbstractString, n::Int, q::Int)
                       "localSystems" => [Dict("label" => local_system_label(cl, j),
                                                 "chevie" => string(charnames(cl.Au)[j]),
                                                 "values" => [value_string(CharTable(cl.Au).irr[j, k], q)
-                                                             for k in 1:length(cl.Au)])
+                                                             for k in eachindex(classnames(cl.Au))])
                                          for j in eachindex(charnames(cl.Au))])
                  for cl in uc.classes]
     tables = Vector{Any}()
@@ -249,7 +266,9 @@ function compute_data(kind::AbstractString, n::Int, q::Int)
     push!(tables, matrix_table("characters", "冪単既約指標の冪単元上の値",
                                ["χ[" * partition_code(string(c)) * "]" for c in vrows],
                                rational, v.scalar; q=q, formulas=vs.scalar))
-    return Dict("group" => kind == "gl" ? "GL_$n(F_$q)" : "Sp_$(2n)(F_$q)",
+    return Dict("kind" => String(kind),
+                "group" => kind == "gl" ? "GL_$n(F_$q)" :
+                           kind == "sp" ? "Sp_$(2n)(F_$q)" : "G₂(F_$q)",
                 "n" => n, "q" => q, "characteristic" => p,
                 "geometricClasses" => geometric, "series" => series,
                 "coverage" => length(assigned), "tables" => tables)
@@ -268,7 +287,7 @@ function handle(socket)
     try
         line = readline(socket)
         while !isempty(strip(readline(socket))) end
-        m = match(r"^GET /api/compute\?group=(gl|sp)&n=([0-9]+)&q=([0-9]+) HTTP/1\.[01]\r?$", line)
+        m = match(r"^GET /api/compute\?group=(gl|sp|g2)&n=([0-9]+)&q=([0-9]+) HTTP/1\.[01]\r?$", line)
         if m !== nothing
             try
                 body, source = cached_result(m.captures[1], parse(Int, m.captures[2]),

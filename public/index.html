@@ -53,11 +53,11 @@
   </style>
 </head>
 <body>
-<header><h1>一般 Springer 対応・一般 Green 関数</h1><p>GLₙ と Sp₂ₙ の計算例をブラウザで調べる</p></header>
+<header><h1>一般 Springer 対応・一般 Green 関数</h1><p>GLₙ・Sp₂ₙ・G₂ の計算例をブラウザで調べる</p></header>
 <main>
   <section class="card" aria-label="計算条件">
     <form id="form">
-      <label>群<select id="group"><option value="gl">GLₙ</option><option value="sp">Sp₂ₙ</option></select></label>
+      <label>群<select id="group"><option value="gl">GLₙ</option><option value="sp">Sp₂ₙ</option><option value="g2">G₂</option></select></label>
       <label>n<input id="n" type="number" min="1" max="8" value="3" required></label>
       <label>q（素数冪）<input id="q" type="number" min="2" max="10000" value="5" required></label>
       <button class="primary" id="run" type="submit">計算する</button>
@@ -68,11 +68,15 @@
   <div id="results" hidden>
     <section class="card"><h2 id="result-title"></h2><p id="summary" class="hint"></p></section>
     <section class="card"><h2>幾何的冪単類と局所系</h2>
-      <p class="definition">分割 λ は Jordan ブロックの大きさを表し、<span class="math">C<sub>λ</sub></span> は代数閉包上の冪単共役類です。代表元 u の成分群は <span class="math">A(u)=C<sub>G</sub>(u)/C<sub>G</sub>(u)°</span>。この画面では、各局所系を <span class="math">A(u)</span> の既約指標 ρ で表します。下の表は成分群の各共役類 <span class="math">a<sub>j</sub></span> における ρ の値です。a<sub>1</sub> は単位元で、番号はこの表の列順です。<span class="math">ℤ/2ℤ</span> は位数 2 の群です。</p>
+      <p class="definition"><span id="class-notation"></span> <span class="math">C<sub>λ</sub></span> は代数閉包上の冪単共役類です。代表元 u の成分群は <span class="math">A(u)=C<sub>G</sub>(u)/C<sub>G</sub>(u)°</span>。この画面では、各局所系を <span class="math">A(u)</span> の既約指標 ρ で表します。下の表は成分群の各共役類 <span class="math">a<sub>j</sub></span> における ρ の値です。a<sub>1</sub> は単位元で、番号はこの表の列順です。<span class="math">ℤ/2ℤ</span> は位数 2 の群です。</p>
       <div id="classes" class="grid"></div></section>
     <section class="card"><h2>一般 Springer 対応</h2>
-      <p class="definition">各系列の起点は Levi 部分群 L、その中の冪単類 <span class="math">C<sub>L</sub></span> とカスピダル局所系 <span class="math">ℰ<sub>L</sub></span> の組です。<span class="math">W<sub>G</sub>(L)=N<sub>G</sub>(L)/L</span> の既約表現と、G における組 <span class="math">(C<sub>λ</sub>,ℒ<sub>ρ</sub>)</span> との一対一対応を系列ごとに表示します。S<sub>k</sub> は k 文字の対称群、W(C<sub>k</sub>) は C<sub>k</sub> 型 Weyl 群です。後者の表現は分割の組で番号を付けます。</p>
+      <p class="definition">各系列の起点は Levi 部分群 L、その中の冪単類 <span class="math">C<sub>L</sub></span> とカスピダル局所系 <span class="math">ℰ<sub>L</sub></span> の組です。<span class="math">W<sub>G</sub>(L)=N<sub>G</sub>(L)/L</span> の既約表現と、G における組 <span class="math">(C<sub>λ</sub>,ℒ<sub>ρ</sub>)</span> との一対一対応を系列ごとに表示します。S<sub>k</sub> は k 文字の対称群、W(C<sub>k</sub>) と W(G₂) はそれぞれ C 型と G₂ 型の Weyl 群です。C 型の表現は分割の組で番号を付けます。</p>
       <div id="series" class="grid"></div></section>
+    <section class="card"><h2>Green 関数と指標値の関係</h2>
+      <p class="definition">現在の「冪単既約指標の冪単元上の値」タブは、<strong>冪単既約指標だけを行、冪単共役類だけを列</strong>にした表です。<span class="math">G(𝔽<sub>q</sub>)</span> の全既約指標・全共役類の指標表は、まだ計算していません。</p>
+      <div id="relation" class="definition"></div>
+    </section>
     <section class="card">
       <h2>関数とその値</h2>
       <p class="definition">列 <span class="math">u<sub>λ,a</sub></span> は <span class="math">G(𝔽<sub>q</sub>)</span> における有理冪単共役類です。同じ幾何的類 <span class="math">C<sub>λ</sub></span> が複数の列に分かれる場合、成分群の類 <span class="math">a<sub>j</sub></span> で区別します。セルの上段は変数 q の式、下段は選択した q における値です。青は正、赤は負、白は 0 を表します。</p>
@@ -92,8 +96,15 @@
   const $ = id => document.getElementById(id);
   let result = null, selected = '';
   function updateConditionHint() {
-    const condition = $('group').value === 'sp' ? 'Sp₂ₙ：q は奇数の素数冪。' : 'GLₙ：q は素数冪（偶数も可）。';
-    $('condition-hint').textContent = condition + ' n の上限は 8。同じ群・n・q の結果は保存し、次回以降と再起動後に再利用します。初回だけ計算に時間がかかります。';
+    const group = $('group').value;
+    $('n').readOnly = group === 'g2';
+    if (group === 'g2') {
+      $('n').value = 2;
+      if ($('q').value === '5') $('q').value = 7;
+    }
+    const condition = group === 'g2' ? 'G₂：n=2（固定）。q は標数 5 以上の素数冪で q ≡ 1 (mod 3)。' :
+      group === 'sp' ? 'Sp₂ₙ：q は奇数の素数冪。n は 1～8。' : 'GLₙ：q は素数冪（偶数も可）。n は 1～8。';
+    $('condition-hint').textContent = condition + '同じ条件の結果は保存し、次回以降と再起動後に再利用します。';
   }
   $('group').addEventListener('change', updateConditionHint);
   updateConditionHint();
@@ -101,7 +112,7 @@
   const descriptions = {
     'ic-values': '行 X̃[χ] は一般 Springer 対応で χ に対応する IC 複体の正規化した跡関数です。列 u は有理冪単類の代表元で、セルは X̃[χ](u;q) を示します。系列番号で対応する起点を確認できます。',
     green: '系列 I の行 Q[w] は相対 Weyl 群 W_G(L) の共役類 w に対応する一般 Green 関数です。定義は Qⁱ_w(u;q) = Σχ χ(w) X̃ⁱ_χ(u;q)。和は同じ系列 I の既約指標 χ 全体です。主系列（L=T）では通常の Green 関数です。セルは Qⁱ_w(u;q) の式と値です。',
-    characters: '行 χ は有限群 G(𝔽_q) の冪単既約指標、列 u は有理冪単元です。セルは χ(u) の式と値を示します。分割の組などは指標の番号で、Sp₄ の B2 はカスピダル冪単指標の名称です。この表は全既約指標を含む指標表ではありません。'
+    characters: '行 χ は有限群 G(𝔽_q) の冪単既約指標、列 u は有理冪単元です。セルは χ(u) の式と値を示します。分割の組などは指標の番号です。この表は全既約指標を含む指標表ではありません。'
   };
   function color(value, maximum) {
     const x = Number(value);
@@ -137,7 +148,12 @@
     result = data; $('results').hidden = false;
     $('result-title').textContent = data.group;
     $('summary').textContent = `標数 ${data.characteristic} ／ 幾何的冪単類 ${data.geometricClasses.length} 個 ／ Springer 対応 ${data.coverage} 組 ／ 系列 ${data.series.length} 個`;
-    $('classes').innerHTML = data.geometricClasses.map(c => `<div class="subcard"><h3>冪単類 C<sub>${escapeHTML(c.name)}</sub></h3><p>Jordan 分割 ${escapeHTML(c.name)} ／ 成分群 A(u) = ${escapeHTML(c.componentGroup)}</p><table class="mini"><thead><tr><th scope="col">局所系 ℒ<sub>ρ</sub> / ρ(a<sub>j</sub>)</th>${c.componentClasses.map(a => `<th scope="col">${escapeHTML(a)}</th>`).join('')}</tr></thead><tbody>${c.localSystems.map(r => `<tr><th scope="row">${escapeHTML(r.label)}</th>${r.values.map(v => `<td>${escapeHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
+    const exceptional = data.kind === 'g2';
+    $('class-notation').textContent = exceptional ? 'G₂ では λ は冪単類の Bala–Carter 名です。' : 'GLₙ と Sp₂ₙ では分割 λ が Jordan ブロックの大きさを表します。';
+    $('classes').innerHTML = data.geometricClasses.map(c => `<div class="subcard"><h3>冪単類 C<sub>${escapeHTML(c.name)}</sub></h3><p>${exceptional ? 'Bala–Carter 名' : 'Jordan 分割'} ${escapeHTML(c.name)} ／ 成分群 A(u) = ${escapeHTML(c.componentGroup)}</p><table class="mini"><thead><tr><th scope="col">局所系 ℒ<sub>ρ</sub> / ρ(a<sub>j</sub>)</th>${c.componentClasses.map(a => `<th scope="col">${escapeHTML(a)}</th>`).join('')}</tr></thead><tbody>${c.localSystems.map(r => `<tr><th scope="row">${escapeHTML(r.label)}</th>${r.values.map(v => `<td>${escapeHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
+    $('relation').innerHTML = exceptional || data.kind === 'sp'
+      ? '<p>まず各 Springer 系列 I で Qⁱ<sub>w</sub>(u) = Σ<sub>ψ</sub> ψ(w) X̃ⁱ<sub>ψ</sub>(u) と計算します。「一般 Green 関数」タブと「正規化 IC 跡関数」タブがこの等式の左右です。次に Lusztig の Fourier 変換と Frobenius の正規化を用いて冪単既約指標の値へ移ります。「冪単既約指標の冪単元上の値」タブが結果です。Fourier 変換の係数表は現在の画面にはありません。</p>'
+      : '<p>GLₙ では W=Sₙ。冪単元 u に対し、Green 関数 Q<sub>w</sub>(u) から冪単既約指標 χ<sub>λ</sub>(u) を次のように求めます（和は W の共役類 [w] 上）。</p><p class="math">χ<sub>λ</sub>(u) = Σ<sub>[w]⊂Sₙ</sub> (|[w]|/n!) χ<sub>λ</sub><sup>W</sup>(w) Q<sub>w</sub>(u)</p><p>χ<sup>W</sup> は Sₙ の既約指標、|[w]| はその共役類の元の個数です。GL₃ の場合は χ<sub>(1,1,1)</sub>=(Q<sub>(1,1,1)</sub>−3Q<sub>(2,1)</sub>+2Q<sub>(3)</sub>)/6、χ<sub>(2,1)</sub>=(Q<sub>(1,1,1)</sub>−Q<sub>(3)</sub>)/3、χ<sub>(3)</sub>=(Q<sub>(1,1,1)</sub>+3Q<sub>(2,1)</sub>+2Q<sub>(3)</sub>)/6 です。各 Q と χ の値は下の二つのタブで照合できます。</p>';
     $('series').innerHTML = data.series.map(s => `<div class="subcard"><h3>系列 ${s.index}</h3><p>Levi L = ${escapeHTML(s.cuspidal.levi)}</p><p>L の冪単類 C<sub>L</sub> = ${escapeHTML(s.cuspidal.class)}</p><p>カスピダル局所系 ℰ<sub>L</sub>：${escapeHTML(s.cuspidal.localSystem)}</p><p>相対 Weyl 群 W<sub>G</sub>(L) = ${escapeHTML(s.relativeWeylGroup)}</p><p>既約表現 χ ↔ (冪単類 C<sub>λ</sub>, 局所系 ℒ<sub>ρ</sub>)：</p><ol class="pairs">${s.correspondences.map(p => `<li>χ<sub>${escapeHTML(p.weylIrrep)}</sub> ↔ (C<sub>${escapeHTML(p.unipotentClass)}</sub>, ${escapeHTML(p.localSystem)})</li>`).join('')}</ol></div>`).join('');
     $('tabs').innerHTML = '';
     for (const t of data.tables) { const b = document.createElement('button'); b.type='button'; b.setAttribute('role','tab'); b.dataset.key=t.key; b.textContent=t.title; b.addEventListener('click',()=>choose(t.key)); $('tabs').appendChild(b); }

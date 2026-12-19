@@ -35,6 +35,12 @@ sp = compute_data("sp", 2, 5)
 sp_other = compute_data("sp", 2, 3)
 @assert sp_other["characteristic"] == 3 && sp_other["coverage"] == 7
 
+g2 = compute_data("g2", 2, 7)
+@assert g2["kind"] == "g2" && g2["group"] == "G₂(F_7)"
+@assert length(g2["series"]) >= 2 && g2["coverage"] > 6
+@assert table(g2, "green")["columns"] == table(g2, "characters")["columns"]
+@assert any(c -> c["componentGroup"] == "S₃", g2["geometricClasses"])
+
 # Exercise the same local HTTP route used by the browser on each CI platform.
 port = 18080
 @async serve(port)
@@ -63,4 +69,5 @@ from_disk = request("/api/compute?group=gl&n=2&q=3")
 @assert occursin("X-Result-Cache: disk\r\n", from_disk)
 @assert split(from_disk, "\r\n\r\n"; limit=2)[2] == split(response, "\r\n\r\n"; limit=2)[2]
 @assert startswith(request("/api/compute?group=sp&n=2&q=4"), "HTTP/1.1 400 Bad Request")
-println("GL_3(q=4,5), Sp_4(q=3,5): Springer and HTTP checks OK")
+@assert startswith(request("/api/compute?group=g2&n=2&q=5"), "HTTP/1.1 400 Bad Request")
+println("GL_3(q=4,5), Sp_4(q=3,5), G₂(q=7): Springer and HTTP checks OK")
