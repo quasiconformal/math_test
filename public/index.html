@@ -40,6 +40,9 @@
     .tablewrap td { min-width: 125px; }
     .value-card { padding: 16px; background: #eef5fa; border-radius: 8px; margin: 14px 0; }
     .value-card strong { display: block; font-size: 1.4rem; margin-top: 6px; overflow-wrap: anywhere; }
+    .cell-button { display: block; width: 100%; padding: 2px; border: 0; background: transparent; text-align: right; }
+    .cell-button:focus-visible { outline: 3px solid #126692; }
+    .cell-button[aria-pressed="true"] { outline: 2px solid #126692; outline-offset: -2px; }
     .tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 16px; }
     .tablewrap { max-width: 100%; max-height: 68vh; overflow: auto; border: 1px solid #d7e0ea; border-radius: 7px; }
     table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-variant-numeric: tabular-nums; }
@@ -126,12 +129,13 @@
       </div>
       <p id="table-description" class="definition"></p>
       <div id="table" class="tablewrap"></div>
+      <div id="cell-derivation" class="value-card" aria-live="polite" hidden></div>
     </section>
   </div>
 </main>
 <script>
   const $ = id => document.getElementById(id);
-  let result = null, selected = '', fullTable = null, fullOffset = 0;
+  let result = null, selected = '', selectedCell = [0, 0], fullTable = null, fullOffset = 0;
   function updateConditionHint() {
     const group = $('group').value;
     $('n').readOnly = group === 'g2';
@@ -168,10 +172,44 @@
     const head = `<thead><tr><th scope="col">行 / 有理冪単類</th>${t.columns.map(c => `<th scope="col">${escapeHTML(c)}</th>`).join('')}</tr></thead>`;
     const body = t.rows.map((name, i) => {
       if (!name.toLowerCase().includes(filter) || (series !== 'all' && String(t.rowSeries[i]) !== series)) return '';
-      return `<tr><th scope="row">${escapeHTML(name)}${t.rowSeries[i] ? ` <small>系列 ${t.rowSeries[i]}</small>` : ''}</th>${t.values[i].map((v,j) => `<td style="${color(t.numeric[i][j],max)}"><span class="formula">${escapeHTML(t.formulas?.[i]?.[j] ?? v)}</span><span class="specialized">q=${result.q} → ${escapeHTML(v)}</span></td>`).join('')}</tr>`;
+      return `<tr><th scope="row">${escapeHTML(name)}${t.rowSeries[i] ? ` <small>系列 ${t.rowSeries[i]}</small>` : ''}</th>${t.values[i].map((v,j) => `<td style="${color(t.numeric[i][j],max)}"><button class="cell-button" type="button" data-cell-row="${i}" data-cell-column="${j}" aria-pressed="${selectedCell[0] === i && selectedCell[1] === j}"><span class="formula">${escapeHTML(t.formulas?.[i]?.[j] ?? v)}</span><span class="specialized">q=${result.q} → ${escapeHTML(v)}</span></button></td>`).join('')}</tr>`;
     }).join('');
     $('table').innerHTML = `<table>${head}<tbody>${body}</tbody></table>`;
+    renderDerivation();
   }
+  function derivationTerms(coefficients, basis, column) {
+    const terms = coefficients.map((coefficient, i) => ({coefficient: String(coefficient), i}))
+      .filter(term => term.coefficient !== '0');
+    return `<table class="mini"><thead><tr><th scope="col">使用する関数</th><th scope="col">係数</th><th scope="col">q の式</th><th scope="col">q=${result.q} の値</th></tr></thead><tbody>${terms.map(({coefficient,i}) =>
+      `<tr><th scope="row">${escapeHTML(basis.rows[i])}${basis.rowSeries[i] ? `（系列 ${basis.rowSeries[i]}）` : ''}</th><td>${escapeHTML(coefficient)}</td><td>${escapeHTML(basis.formulas?.[i]?.[column] ?? basis.values[i][column])}</td><td>${escapeHTML(basis.values[i][column])}</td></tr>`).join('')}</tbody></table>`;
+  }
+  function renderDerivation() {
+    const panel = $('cell-derivation');
+    if (!result || !['green', 'characters'].includes(selected)) { panel.hidden = true; return; }
+    const [row, column] = selectedCell;
+    const t = result.tables.find(table => table.key === selected);
+    const ic = result.tables.find(table => table.key === 'ic-values');
+    const green = result.tables.find(table => table.key === 'green');
+    const d = result.derivations;
+    if (!d || !t.rows[row] || !t.columns[column]) { panel.hidden = true; return; }
+    panel.hidden = false;
+    const title = `<h3>${escapeHTML(t.rows[row])}（${escapeHTML(t.columns[column])}）= ${escapeHTML(t.values[row][column])}</h3>`;
+    if (selected === 'green') {
+      panel.innerHTML = title + `<p>系列 ${t.rowSeries[row]} の相対 Weyl 群の指標値を係数として、正規化 IC 跡関数を足します。Q<sup>I</sup><sub>w</sub>(u)=Σ<sub>ψ</sub>ψ(w)X̃<sup>I</sup><sub>ψ</sub>(u)。</p>` +
+        derivationTerms(d.greenFromIC[row], ic, column) + `<p>表の各行の「係数 × q=${result.q} の値」の和が <strong>${escapeHTML(t.values[row][column])}</strong> です。</p>`;
+    } else {
+      panel.innerHTML = title + `<p>一般 Green 関数からの導出です。係数は各 Springer 系列の相対 Weyl 群指標表の逆変換と、Chevie が用いる Lusztig の Fourier 行列を合成したものです。</p>` +
+        derivationTerms(d.charactersFromGreen[row], green, column) +
+        `<p>この「係数 × Green 値」の和は <strong>${escapeHTML(t.values[row][column])}</strong> です。同じ値を Fourier 変換で正規化 IC 跡関数から直接計算すると、次の係数になります。</p>` +
+        derivationTerms(d.charactersFromIC[row], ic, column);
+    }
+  }
+  $('table').addEventListener('click', event => {
+    const button = event.target.closest('button[data-cell-row]');
+    if (!button) return;
+    selectedCell = [Number(button.dataset.cellRow), Number(button.dataset.cellColumn)];
+    renderTable();
+  });
   function choose(key) {
     selected = key;
     for (const b of $('tabs').children) { b.classList.toggle('active', b.dataset.key === key); b.setAttribute('aria-selected', String(b.dataset.key === key)); }
@@ -179,6 +217,13 @@
     $('series-filter').innerHTML = '<option value="all">すべて</option>' + [...new Set(t.rowSeries)].map(i => `<option value="${i}">系列 ${i}</option>`).join('');
     $('series-filter').disabled = !t.rowSeries.length;
     $('filter').value = '';
+    selectedCell = [key === 'green' && result.kind === 'sp' && result.n === 2
+      ? Math.max(0, t.rowSeries.findIndex(s => s > 1)) : key === 'characters' && t.rows.length > 1 ? 1 : 0, 0];
+    if (key === 'green' && result.kind === 'sp' && result.n === 2) {
+      const i = selectedCell[0];
+      selectedCell[1] = t.values[i].findIndex(v => v !== '0');
+      if (selectedCell[1] < 0) selectedCell[1] = 0;
+    }
     renderTable();
   }
   function render(data) {
@@ -194,7 +239,7 @@
     $('class-notation').textContent = exceptional ? 'G₂ では λ は冪単類の Bala–Carter 名です。' : 'GLₙ と Sp₂ₙ では分割 λ が Jordan ブロックの大きさを表します。';
     $('classes').innerHTML = data.geometricClasses.map(c => `<div class="subcard"><h3>冪単類 C<sub>${escapeHTML(c.name)}</sub></h3><p>${exceptional ? 'Bala–Carter 名' : 'Jordan 分割'} ${escapeHTML(c.name)} ／ 成分群 A(u) = ${escapeHTML(c.componentGroup)}</p><table class="mini"><thead><tr><th scope="col">局所系 ℒ<sub>ρ</sub> / ρ(a<sub>j</sub>)</th>${c.componentClasses.map(a => `<th scope="col">${escapeHTML(a)}</th>`).join('')}</tr></thead><tbody>${c.localSystems.map(r => `<tr><th scope="row">${escapeHTML(r.label)}</th>${r.values.map(v => `<td>${escapeHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
     $('relation').innerHTML = exceptional || data.kind === 'sp'
-      ? '<p>まず各 Springer 系列 I で Qⁱ<sub>w</sub>(u) = Σ<sub>ψ</sub> ψ(w) X̃ⁱ<sub>ψ</sub>(u) と計算します。「一般 Green 関数」タブと「正規化 IC 跡関数」タブがこの等式の左右です。次に Lusztig の Fourier 変換と Frobenius の正規化を用いて冪単既約指標の値へ移ります。「冪単既約指標の冪単元上の値」タブが結果です。Fourier 変換の係数表は現在の画面にはありません。</p>'
+      ? '<p>各 Springer 系列 I で Qⁱ<sub>w</sub>(u) = Σ<sub>ψ</sub> ψ(w) X̃ⁱ<sub>ψ</sub>(u) と計算し、Lusztig の Fourier 変換で冪単既約指標値を得ます。下の Green 関数または指標値のセルを選ぶと、その系列の係数と、各項の q における値を表示します。指標値のセルでは一般 Green 関数からの合成係数も示します。</p>'
       : '<p>GLₙ では W=Sₙ。冪単元 u に対し、Green 関数 Q<sub>w</sub>(u) から冪単既約指標 χ<sub>λ</sub>(u) を次のように求めます（和は W の共役類 [w] 上）。</p><p class="math">χ<sub>λ</sub>(u) = Σ<sub>[w]⊂Sₙ</sub> (|[w]|/n!) χ<sub>λ</sub><sup>W</sup>(w) Q<sub>w</sub>(u)</p><p>χ<sup>W</sup> は Sₙ の既約指標、|[w]| はその共役類の元の個数です。GL₃ の場合は χ<sub>(1,1,1)</sub>=(Q<sub>(1,1,1)</sub>−3Q<sub>(2,1)</sub>+2Q<sub>(3)</sub>)/6、χ<sub>(2,1)</sub>=(Q<sub>(1,1,1)</sub>−Q<sub>(3)</sub>)/3、χ<sub>(3)</sub>=(Q<sub>(1,1,1)</sub>+3Q<sub>(2,1)</sub>+2Q<sub>(3)</sub>)/6 です。各 Q と χ の値は下の二つのタブで照合できます。</p>';
     $('series').innerHTML = data.series.map(s => `<div class="subcard"><h3>系列 ${s.index}</h3><p>Levi L = ${escapeHTML(s.cuspidal.levi)}</p><p>L の冪単類 C<sub>L</sub> = ${escapeHTML(s.cuspidal.class)}</p><p>カスピダル局所系 ℰ<sub>L</sub>：${escapeHTML(s.cuspidal.localSystem)}</p><p>相対 Weyl 群 W<sub>G</sub>(L) = ${escapeHTML(s.relativeWeylGroup)}</p><p>既約表現 χ ↔ (冪単類 C<sub>λ</sub>, 局所系 ℒ<sub>ρ</sub>)：</p><ol class="pairs">${s.correspondences.map(p => `<li>χ<sub>${escapeHTML(p.weylIrrep)}</sub> ↔ (C<sub>${escapeHTML(p.unipotentClass)}</sub>, ${escapeHTML(p.localSystem)})</li>`).join('')}</ol></div>`).join('');
     $('tabs').innerHTML = '';
