@@ -13,6 +13,9 @@ gl = compute_data("gl", 3, 5)
 @assert table(gl, "green")["columns"] == ["u(1,1,1)", "u(2,1)", "u(3)"]
 @assert gl["geometricClasses"][1]["componentClasses"] == ["a₁（単位元）"]
 @assert gl["series"][1]["cuspidal"]["levi"] == "T（分裂極大トーラス）"
+@assert size(gl["derivations"]["greenFromIC"]) == (3,)
+@assert length(gl["derivations"]["charactersFromGreen"]) == 3
+@assert length(gl["derivations"]["charactersFromGreen"][1]) == 3
 
 gl_even = compute_data("gl", 3, 4)
 @assert gl_even["characteristic"] == 2 && gl_even["coverage"] == 3
@@ -25,6 +28,13 @@ sp = compute_data("sp", 2, 5)
 @assert length(table(sp, "green")["columns"]) == 7
 @assert table(sp, "green")["formulas"][1][3] == "q⁴+2q³+2q²+2q+1"
 @assert sp["series"][2]["cuspidal"]["levi"] == "Sp₂ × GL₁"
+@assert length(sp["derivations"]["greenFromIC"]) == 7
+@assert all(c -> c == 0, sp["derivations"]["greenFromIC"][6][1:5])
+# The nonprincipal Springer series exists, but has zero coefficient in
+# the unipotent Lusztig series for Sp4.  Do not invent a contribution.
+@assert all(row -> all(c -> c == "0", row[6:7]),
+            sp["derivations"]["charactersFromGreen"])
+@assert length(sp["derivations"]["charactersFromIC"]) == 6
 @assert any(c -> any(r -> r["label"] == "符号" && r["values"] == ["1", "-1"],
                      c["localSystems"]), sp["geometricClasses"])
 @assert all(t -> t["formulas"] !== nothing &&
@@ -34,6 +44,12 @@ sp = compute_data("sp", 2, 5)
 
 sp_other = compute_data("sp", 2, 3)
 @assert sp_other["characteristic"] == 3 && sp_other["coverage"] == 7
+
+# The derivation code uses each relative Weyl group; it has no Sp4 table.
+sp6 = compute_data("sp", 3, 5)
+@assert sp6["coverage"] > sp["coverage"] && length(sp6["series"]) > 1
+@assert length(sp6["derivations"]["greenFromIC"]) ==
+        length(table(sp6, "green")["rows"])
 
 g2 = compute_data("g2", 2, 7)
 @assert g2["kind"] == "g2" && g2["group"] == "G₂(F_7)"
@@ -60,6 +76,7 @@ response = request("/api/compute?group=gl&n=2&q=3")
 @assert startswith(response, "HTTP/1.1 200 OK")
 payload = JSON.parse(split(response, "\r\n\r\n"; limit=2)[2])
 @assert payload["coverage"] == 2
+@assert haskey(payload, "derivations")
 @assert table(payload, "green")["formulas"][1][1] isa String
 gl2green = table(compute_data("gl", 2, 5), "green")
 @assert gl2green["columns"] == ["u(1,1)", "u(2)"]
