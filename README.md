@@ -62,7 +62,7 @@
 
 Chevie.jl は計算を具体化するための Julia 実装です。一般的な有限簡約群全体での正しさを、この例だけから主張しません。`generalized_green.jl` の冒頭に、固定した Chevie.jl と Julia 1.10 の間で実際に確認した 3 箇所の互換処理を明記しています。計算が未実装の場合はエラーを表示します。
 
-`test/runtests.jl` では、\(\mathrm{GL}_3(\mathbf F_4)\)、\(\mathrm{GL}_3(\mathbf F_5)\)、\(\mathrm{Sp}_4(\mathbf F_3)\)、\(\mathrm{Sp}_4(\mathbf F_5)\) の系列数・対応の被覆・選んだ指標値を検算します。GitHub Actions は Windows で同じテストを実行します。その他の群や値では別途検算が必要です。
+`test/runtests.jl` では、\(\mathrm{GL}_3(\mathbf F_4)\)、\(\mathrm{GL}_3(\mathbf F_5)\)、\(\mathrm{Sp}_4(\mathbf F_3)\)、\(\mathrm{Sp}_4(\mathbf F_5)\) の系列数・対応の被覆・選んだ指標値と、ブラウザが使う HTTP 応答を検算します。GitHub Actions は Windows で同じテストを実行します。その他の群や値では別途検算が必要です。
 
 ## 参照
 
