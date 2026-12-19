@@ -19,6 +19,7 @@ jobs:
           MATH_Q: '5'
         run: |
           gap -q gap/full_table.g > full-table.json.log
+          python3 -c 'print(repr(open("full-table.json.log").read()[:400]))'
           python3 -c 'import json; s=open("full-table.json.log").read().split("BEGIN_FULL_TABLE_JSON\n",1)[1].split("\nEND_FULL_TABLE_JSON",1)[0]; d=json.loads(s); assert len(d["rows"]) == len(d["columns"]) == 24; assert d["order"] == "480"; print("GL2(5):", len(d["rows"]), "rows and columns")'
       - name: Export complete Sp4(5) table
         env:
