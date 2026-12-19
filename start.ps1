@@ -1,4 +1,4 @@
-param([ValidateRange(1024, 65535)][int]$Port = 8080)
+﻿param([ValidateRange(1024, 65535)][int]$Port = 8080)
 $ErrorActionPreference = 'Stop'
 & "$PSScriptRoot\setup.ps1"
 

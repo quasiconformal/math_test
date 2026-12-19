@@ -1,4 +1,4 @@
-param([switch]$SkipJuliaInstall)
+﻿param([switch]$SkipJuliaInstall)
 $ErrorActionPreference = 'Stop'
 
 # Installs Julia for the current user through the official Windows Store package.
