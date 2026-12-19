@@ -1,0 +1,14 @@
+name: Probe full character tables
+on:
+  push:
+    branches: [feature/full-character-table]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GAP and character table library
+        run: sudo apt-get update && sudo apt-get install -y gap gap-character-tables
+      - name: Probe full tables
+        run: gap -q gap/probe.g
