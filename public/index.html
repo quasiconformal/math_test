@@ -303,12 +303,15 @@
       if (type === 4 && (a < 1 || a >= order || a % (q+1) === 0)) throw Error(`非分裂類では 1～${order-1} で (q+1) の倍数でない a を指定してください。`);
       const cp = [family, family === 3 ? [k,l] : family === 4 ? l : k];
       const gp = [type, type === 3 ? [a,b] : a];
-      const rr = fullTable?.rows.find(r => JSON.stringify(r.parameter) === JSON.stringify(cp));
-      const jj = fullTable?.columns.findIndex(c => JSON.stringify(c.parameter) === JSON.stringify(gp)) ?? -1;
-      const cc = jj >= 0 ? fullTable.columns[jj] : {parameter:gp};
+      const frobenius = exponent => Math.min(exponent, (exponent*q)%order);
+      const indexedCp = [family, family === 3 ? [k || q-1,l || q-1].sort((x,y)=>x-y) : family === 4 ? frobenius(l) : k];
+      const indexedGp = [type, type === 4 ? frobenius(a) : type === 3 ? [a,b].sort((x,y)=>x-y) : a];
+      const rr = fullTable?.rows.find(r => JSON.stringify(r.parameter) === JSON.stringify(indexedCp));
+      const jj = fullTable?.columns.findIndex(c => JSON.stringify(c.parameter) === JSON.stringify(indexedGp)) ?? -1;
+      const cc = {parameter:gp};
       const value = rr && jj >= 0 ? rr.values[jj] : '下の式で与えられる正確な円分数';
       const matched = rr && jj >= 0;
-      const row = matched ? rr : {parameter:cp, values:[value]};
+      const row = matched ? {...rr, parameter:cp} : {parameter:cp, values:[value]};
       $('param-result').innerHTML = `${matched ? `<strong>χ(g) = ${escapeHTML(value)}</strong>` : ''}${gl2Derivation(row,cc,matched ? jj : 0)}`;
     } catch(e) { $('param-result').textContent = e.message; }
   }
