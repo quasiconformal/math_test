@@ -4,10 +4,13 @@
 if LoadPackage("ctbllib") = fail then
   Error("CTblLib is required");
 fi;
+if LoadPackage("io") = fail then
+  Error("IO package is required to read the requested group");
+fi;
 
-kind := GetEnv("MATH_GROUP");
-n := Int(GetEnv("MATH_N"));
-q := Int(GetEnv("MATH_Q"));
+kind := IO_getenv("MATH_GROUP");
+n := Int(IO_getenv("MATH_N"));
+q := Int(IO_getenv("MATH_Q"));
 if n = fail or q = fail or not IsPrimePowerInt(q) or q < 2 then
   Error("invalid n or q");
 fi;
