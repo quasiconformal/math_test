@@ -38,6 +38,8 @@
     .specialized { display: block; font-size: .82em; color: #31465b; margin-top: 4px; }
     td[style*="background-color"] .specialized { color: #142c43; }
     .tablewrap td { min-width: 125px; }
+    .value-card { padding: 16px; background: #eef5fa; border-radius: 8px; margin: 14px 0; }
+    .value-card strong { display: block; font-size: 1.4rem; margin-top: 6px; overflow-wrap: anywhere; }
     .tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 16px; }
     .tablewrap { max-width: 100%; max-height: 68vh; overflow: auto; border: 1px solid #d7e0ea; border-radius: 7px; }
     table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-variant-numeric: tabular-nums; }
@@ -83,7 +85,18 @@
       <div id="full-content" hidden>
         <p class="definition">行は全既約指標、列は冪単元に限らない全共役類です。値は GAP の円分数の正確な表記です。列見出しに元の位数と中心化群の位数を表示します。現段階では GAP の既知表を表示しており、全セルを画面の Green 関数から導出したとは主張しません。</p>
         <p id="full-relation" class="definition"></p>
-        <label>行名・次数で絞る<input id="full-filter" type="search" placeholder="X.1 または次数"></label>
+        <div class="toolbar">
+          <label>指標<select id="full-row"></select></label>
+          <label>共役類<select id="full-column"></select></label>
+          <button id="full-csv" type="button">全表を CSV で保存</button>
+        </div>
+        <div id="full-value" class="value-card" aria-live="polite"></div>
+        <div class="toolbar">
+          <label>部分表示<select id="full-view"><option value="row">選んだ指標の値</option><option value="column">選んだ共役類での値</option></select></label>
+          <button id="full-prev" type="button">前の 15 件</button>
+          <span id="full-page" class="hint"></span>
+          <button id="full-next" type="button">次の 15 件</button>
+        </div>
         <div id="full-table" class="tablewrap"></div>
       </div>
     </section>
@@ -104,7 +117,7 @@
 </main>
 <script>
   const $ = id => document.getElementById(id);
-  let result = null, selected = '', fullTable = null;
+  let result = null, selected = '', fullTable = null, fullOffset = 0;
   function updateConditionHint() {
     const group = $('group').value;
     $('n').readOnly = group === 'g2';
@@ -178,6 +191,7 @@
     const regular = result.kind === 'gl' && result.n === 2
       ? data.columns.findIndex(c => c.elementOrder === String(p) && c.centralizerOrder === String(q * (q - 1))) : -1;
     const unipotent = result.tables.find(t => t.key === 'characters');
+    const green = result.tables.find(t => t.key === 'green');
     const idU = unipotent.columns.indexOf('u(1,1)');
     const regU = unipotent.columns.indexOf('u(2)');
     if (identity >= 0 && regular >= 0 && idU >= 0 && regU >= 0) {
@@ -185,17 +199,35 @@
         const names = unipotent.rows.filter((_,i) => r.values[identity] === unipotent.values[i][idU] && r.values[regular] === unipotent.values[i][regU]);
         return names.length ? `${r.name} → ${names.join(' / ')}` : '';
       }).filter(Boolean);
-      $('full-relation').textContent = `GL₂ の冪単列：${data.columns[identity].name}（単位元）と ${data.columns[regular].name}（正則冪単元）。この２列を Chevie の Green 関数から得た冪単指標値と比較すると、${matches.slice(0, 8).join('、')}${matches.length > 8 ? `、ほか ${matches.length - 8} 行` : ''} が冪単元上で一致します。同じ制限を持つ行が複数あっても、全群上の指標が同じとは限りません。`;
+      const qe = green.rows.indexOf('Q[w=(1,1)]'), qs = green.rows.indexOf('Q[w=(2)]');
+      const gId = green.columns.indexOf('u(1,1)'), gReg = green.columns.indexOf('u(2)');
+      const example = qe >= 0 && qs >= 0 && gId >= 0 && gReg >= 0
+        ? `例：単位元で Q₁₁=${green.values[qe][gId]}、Q₂=${green.values[qs][gId]}。従って自明指標は (Q₁₁+Q₂)/2=1、Steinberg 指標は (Q₁₁−Q₂)/2=${q}。正則冪単元では Q₁₁=${green.values[qe][gReg]}、Q₂=${green.values[qs][gReg]} なので、値はそれぞれ 1、0 です。` : '';
+      $('full-relation').textContent = `GL₂ の冪単列：${data.columns[identity].name}（単位元）と ${data.columns[regular].name}（正則冪単元）。${example}GAP の全表とこの２列を照合すると、${matches.slice(0, 8).join('、')}${matches.length > 8 ? `、ほか ${matches.length - 8} 行` : ''} が冪単元上で一致します。同じ制限を持つ行が複数あっても、全群上の指標が同じとは限りません。`;
     } else {
       $('full-relation').textContent = 'Green 関数の列とこの全指標表の冪単列を同定する検証は、まだ完了していません。表の列名をそのまま同一視しません。';
     }
-    renderFullRows();
+    $('full-row').innerHTML = data.rows.map((r,i) => `<option value="${i}">${escapeHTML(r.name)}（次数 ${escapeHTML(r.degree)}）</option>`).join('');
+    $('full-column').innerHTML = data.columns.map((c,i) => `<option value="${i}">${escapeHTML(c.name)}（元の位数 ${escapeHTML(c.elementOrder)}）</option>`).join('');
+    if (identity >= 0) $('full-column').value = String(identity);
+    fullOffset = 0;
+    renderFullSelection();
   }
-  function renderFullRows() {
+  function renderFullSelection() {
     if (!fullTable) return;
-    const filter = $('full-filter').value.trim().toLowerCase();
-    const cols = fullTable.columns;
-    $('full-table').innerHTML = `<table><thead><tr><th scope="col">指標 / 共役類</th>${cols.map(c => `<th scope="col" title="元の位数 ${escapeHTML(c.elementOrder)}、中心化群の位数 ${escapeHTML(c.centralizerOrder)}">${escapeHTML(c.name)}<span class="specialized">位数 ${escapeHTML(c.elementOrder)}</span></th>`).join('')}</tr></thead><tbody>${fullTable.rows.filter(r => `${r.name} ${r.degree}`.toLowerCase().includes(filter)).map(r => `<tr><th scope="row">${escapeHTML(r.name)}<span class="specialized">次数 ${escapeHTML(r.degree)}</span></th>${r.values.map(v => `<td>${escapeHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const i = Number($('full-row').value), j = Number($('full-column').value);
+    const r = fullTable.rows[i], c = fullTable.columns[j];
+    $('full-value').innerHTML = `${escapeHTML(r.name)}（次数 ${escapeHTML(r.degree)}）の ${escapeHTML(c.name)} における値<strong>${escapeHTML(r.values[j])}</strong><span class="hint">共役類の元の位数 ${escapeHTML(c.elementOrder)} ／ 中心化群の位数 ${escapeHTML(c.centralizerOrder)}</span>`;
+    const mode = $('full-view').value;
+    const count = mode === 'row' ? fullTable.columns.length : fullTable.rows.length;
+    fullOffset = Math.min(fullOffset, Math.floor((count-1)/15)*15);
+    const entries = Array.from({length: Math.min(15, count-fullOffset)}, (_,k) => fullOffset+k);
+    $('full-page').textContent = `${fullOffset+1}～${fullOffset+entries.length} / ${count}`;
+    $('full-prev').disabled = fullOffset === 0;
+    $('full-next').disabled = fullOffset + 15 >= count;
+    $('full-table').innerHTML = mode === 'row'
+      ? `<table><thead><tr><th scope="col">共役類</th><th scope="col">元の位数</th><th scope="col">中心化群の位数</th><th scope="col">${escapeHTML(r.name)} の値</th></tr></thead><tbody>${entries.map(k => { const cl=fullTable.columns[k]; return `<tr><th scope="row"><button type="button" data-full-col="${k}">${escapeHTML(cl.name)}</button></th><td>${escapeHTML(cl.elementOrder)}</td><td>${escapeHTML(cl.centralizerOrder)}</td><td>${escapeHTML(r.values[k])}</td></tr>`; }).join('')}</tbody></table>`
+      : `<table><thead><tr><th scope="col">指標</th><th scope="col">次数</th><th scope="col">${escapeHTML(c.name)} での値</th></tr></thead><tbody>${entries.map(k => { const ch=fullTable.rows[k]; return `<tr><th scope="row"><button type="button" data-full-row="${k}">${escapeHTML(ch.name)}</button></th><td>${escapeHTML(ch.degree)}</td><td>${escapeHTML(ch.values[j])}</td></tr>`; }).join('')}</tbody></table>`;
   }
   async function loadFull(group, n, q) {
     $('full-content').hidden = true; fullTable = null;
@@ -225,7 +257,28 @@
     finally { $('run').disabled = false; }
   });
   $('filter').addEventListener('input', () => result && renderTable());
-  $('full-filter').addEventListener('input', renderFullRows);
+  $('full-row').addEventListener('change', renderFullSelection);
+  $('full-column').addEventListener('change', renderFullSelection);
+  $('full-view').addEventListener('change', () => { fullOffset = 0; renderFullSelection(); });
+  $('full-prev').addEventListener('click', () => { fullOffset -= 15; renderFullSelection(); });
+  $('full-next').addEventListener('click', () => { fullOffset += 15; renderFullSelection(); });
+  $('full-table').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.fullCol !== undefined) $('full-column').value = button.dataset.fullCol;
+    if (button.dataset.fullRow !== undefined) $('full-row').value = button.dataset.fullRow;
+    renderFullSelection();
+  });
+  $('full-csv').addEventListener('click', () => {
+    if (!fullTable) return;
+    const quote = v => `"${String(v).replaceAll('"','""')}"`;
+    const rows = [['指標 / 共役類', ...fullTable.columns.map(c => `${c.name}（元の位数 ${c.elementOrder}）`)],
+      ...fullTable.rows.map(r => [`${r.name}（次数 ${r.degree}）`, ...r.values])];
+    const blob = new Blob(['\ufeff' + rows.map(row => row.map(quote).join(',')).join('\r\n')], {type:'text/csv;charset=utf-8'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `full-${result.kind}-${result.n}-q${result.q}.csv`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
   $('series-filter').addEventListener('change', () => result && renderTable());
   $('csv').addEventListener('click', () => {
     const t = result.tables.find(t => t.key === selected);

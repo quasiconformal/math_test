@@ -16,14 +16,23 @@ const FULL_TABLE_CACHE = Dict{Tuple{String, Int, Int}, String}()
 
 function full_table_result(kind::AbstractString, n::Int, q::Int)
     key = (String(kind), n, q)
-    supported = (kind == "gl" && n == 1 && q <= 200) ||
+    supported = (kind == "gl" && n == 1 && q <= 13) ||
                 (kind == "gl" && n == 2 && q <= 13) ||
                 (kind == "gl" && n == 3 && q == 5) ||
                 (kind == "sp" && n == 2 && q == 5) ||
                 (kind == "g2" && n == 2 && q == 7)
     supported || return JSON.json(Dict("available" => false,
-        "reason" => "この (G,q) の全指標表は未実装です。GL₁(q≤200)、GL₂(q≤13)、GL₃(5)、Sp₄(5)、G₂(7) に対応します。")), "none"
+        "reason" => "この (G,q) の全指標表は未実装です。GL₁(q≤13)、GL₂(q≤13)、GL₃(5)、Sp₄(5)、G₂(7) に対応します。")), "none"
     haskey(FULL_TABLE_CACHE, key) && return FULL_TABLE_CACHE[key], "memory"
+    bundled = joinpath(@__DIR__, "data", "full-$kind-$n-$q.json")
+    if isfile(bundled)
+        data = JSON.parsefile(bundled)
+        length(data["rows"]) == length(data["columns"]) ||
+            error("同梱された全指標表の行数と列数が一致しません")
+        body = JSON.json(merge(data, Dict("available" => true)))
+        FULL_TABLE_CACHE[key] = body
+        return body, "bundled"
+    end
     revision = bytes2hex(sha256(vcat(read(joinpath(@__DIR__, "gap", "full_table.g")),
                                   codeunits(CACHE_REVISION))))
     path = joinpath(CACHE_ROOT, "full-$revision-$kind-$n-$q.json")

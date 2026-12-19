@@ -53,6 +53,10 @@ irr := Irr(tbl);
 names := ClassNames(tbl);
 orders := OrdersClassRepresentatives(tbl);
 centralizers := SizesCentralizers(tbl);
+if kind = "gl" and n = 2 then
+  classParameters := ClassParameters(tbl);
+  characterParameters := CharacterParameters(tbl);
+fi;
 if Length(irr) <> Length(names) then
   Error("character table is not square");
 fi;
@@ -64,6 +68,9 @@ for j in [1..Length(names)] do
   if j > 1 then Print(","); fi;
   Print("{");
   Print("\"name\":"); JsonQuote(names[j]);
+  if kind = "gl" and n = 2 then
+    Print(",\"parameter\":", String(classParameters[j]));
+  fi;
   Print(",\"elementOrder\":"); JsonQuote(String(orders[j]));
   Print(",\"centralizerOrder\":"); JsonQuote(String(centralizers[j]));
   Print("}");
@@ -73,6 +80,9 @@ for i in [1..Length(irr)] do
   if i > 1 then Print(","); fi;
   Print("{");
   Print("\"name\":"); JsonQuote(Concatenation("X.", String(i)));
+  if kind = "gl" and n = 2 then
+    Print(",\"parameter\":", String(characterParameters[i]));
+  fi;
   Print(",\"degree\":"); JsonQuote(String(irr[i][1]));
   Print(",\"values\":[");
   for j in [1..Length(names)] do
