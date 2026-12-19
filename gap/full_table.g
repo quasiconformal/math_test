@@ -17,22 +17,9 @@ if n = fail or q = fail or not IsPrimePowerInt(q) or q < 2 then
 fi;
 
 source := "";
-if kind = "gl" and n = 1 then
-  tbl := CharacterTable("Cyclic", q-1);
-  source := "CTblLib generic cyclic table";
-elif kind = "gl" and n = 2 then
+if kind = "gl" and n = 2 then
   tbl := CharacterTable("GL", 2, q);
   source := "CTblLib generic GL(2,q) table";
-elif kind = "gl" and n = 3 and q = 5 then
-  # gcd(3,5-1)=1: GL(3,5) = SL(3,5) x C4.
-  tbl := CharacterTable("L3(5)") * CharacterTable("Cyclic", 4);
-  source := "CTblLib L3(5) x C4";
-elif kind = "sp" and n = 2 and q = 5 then
-  tbl := CharacterTable("2.S4(5)");
-  source := "CTblLib 2.S4(5) = Sp(4,5)";
-elif kind = "g2" and n = 2 and q = 7 then
-  tbl := CharacterTable("G2(7)");
-  source := "CTblLib G2(7)";
 else
   Print("FULL_TABLE_UNAVAILABLE\n");
   QUIT_GAP(0);

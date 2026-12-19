@@ -61,6 +61,11 @@ response = request("/api/compute?group=gl&n=2&q=3")
 payload = JSON.parse(split(response, "\r\n\r\n"; limit=2)[2])
 @assert payload["coverage"] == 2
 @assert table(payload, "green")["formulas"][1][1] isa String
+gl2green = table(compute_data("gl", 2, 5), "green")
+@assert gl2green["columns"] == ["u(1,1)", "u(2)"]
+gl2greenrows = Dict(gl2green["rows"][i] => gl2green["values"][i] for i in eachindex(gl2green["rows"]))
+@assert gl2greenrows["Q[w=(1,1)]"] == ["6", "1"]
+@assert gl2greenrows["Q[w=(2)]"] == ["-4", "1"]
 repeated = request("/api/compute?group=gl&n=2&q=3")
 @assert occursin("X-Result-Cache: memory\r\n", repeated)
 @assert split(repeated, "\r\n\r\n"; limit=2)[2] == split(response, "\r\n\r\n"; limit=2)[2]

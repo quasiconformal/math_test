@@ -1,4 +1,4 @@
-name: Probe full character tables
+name: Verify GL2 character table derivation
 on:
   push:
     branches: [feature/full-character-table]
@@ -10,8 +10,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install GAP and character table library
         run: sudo apt-get update && sudo apt-get install -y gap gap-character-tables
-      - name: Probe full tables
-        run: gap -q gap/probe.g
       - name: Export complete GL2(5) table
         env:
           MATH_GROUP: gl
@@ -20,27 +18,12 @@ jobs:
         run: |
           gap -q gap/full_table.g > full-table.json.log
           python3 -c 'import json; s=open("full-table.json.log").read().split("BEGIN_FULL_TABLE_JSON\n",1)[1].split("\nEND_FULL_TABLE_JSON",1)[0]; d=json.loads(s); assert len(d["rows"]) == len(d["columns"]) == 24; assert d["order"] == "480"; print("GL2(5):", len(d["rows"]), "rows and columns")'
-      - name: Export complete Sp4(5) table
-        env:
-          MATH_GROUP: sp
-          MATH_N: '2'
-          MATH_Q: '5'
-        run: |
-          gap -q gap/full_table.g > full-table.json.log
-          python3 -c 'import json; s=open("full-table.json.log").read().split("BEGIN_FULL_TABLE_JSON\n",1)[1].split("\nEND_FULL_TABLE_JSON",1)[0]; d=json.loads(s); assert len(d["rows"]) == len(d["columns"]) == 60; assert d["order"] == "9360000"; print("Sp4(5):", len(d["rows"]), "rows and columns")'
       - name: Generate verified bundled character tables
         run: |
           mkdir -p data
           for q in 2 3 4 5 7 8 9 11 13; do
-            for n in 1 2; do
-              MATH_GROUP=gl MATH_N="$n" MATH_Q="$q" gap -q gap/full_table.g > full-table.json.log
-              python3 -c 'import json,sys; s=open("full-table.json.log").read().split("BEGIN_FULL_TABLE_JSON\n",1)[1].split("\nEND_FULL_TABLE_JSON",1)[0]; d=json.loads(s); assert len(d["rows"]) == len(d["columns"]); json.dump(d,open(sys.argv[1],"w"),ensure_ascii=False,separators=(",",":"))' "data/full-gl-$n-$q.json"
-            done
-          done
-          for spec in gl:3:5 sp:2:5 g2:2:7; do
-            IFS=: read -r kind n q <<< "$spec"
-            MATH_GROUP="$kind" MATH_N="$n" MATH_Q="$q" gap -q gap/full_table.g > full-table.json.log
-            python3 -c 'import json,sys; s=open("full-table.json.log").read().split("BEGIN_FULL_TABLE_JSON\n",1)[1].split("\nEND_FULL_TABLE_JSON",1)[0]; d=json.loads(s); assert len(d["rows"]) == len(d["columns"]); json.dump(d,open(sys.argv[1],"w"),ensure_ascii=False,separators=(",",":"))' "data/full-$kind-$n-$q.json"
+            MATH_GROUP=gl MATH_N=2 MATH_Q="$q" gap -q gap/full_table.g > full-table.json.log
+            python3 -c 'import json,sys; s=open("full-table.json.log").read().split("BEGIN_FULL_TABLE_JSON\n",1)[1].split("\nEND_FULL_TABLE_JSON",1)[0]; d=json.loads(s); assert len(d["rows"]) == len(d["columns"]); json.dump(d,open(sys.argv[1],"w"),ensure_ascii=False,separators=(",",":"))' "data/full-gl-2-$q.json"
           done
       - uses: actions/upload-artifact@v4
         with:
