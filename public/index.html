@@ -25,8 +25,9 @@
     #status.error { color: #a32020; }
     h2 { font-size: 1.2rem; margin: 0 0 12px; }
     h3 { font-size: 1.04rem; margin: 0 0 8px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-    .subcard { border: 1px solid #dae3ee; border-radius: 9px; padding: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 12px; }
+    .subcard { min-width: 0; border: 1px solid #dae3ee; border-radius: 9px; padding: 14px; }
+    .miniwrap { max-width: 100%; overflow-x: auto; }
     .subcard p { margin: 6px 0; }
     .pairs { margin: 9px 0 0; padding-left: 21px; }
     .pairs li { margin: 4px 0; }
@@ -328,7 +329,7 @@
     $('summary').textContent = `標数 ${data.characteristic} ／ 幾何的冪単類 ${data.geometricClasses.length} 個 ／ Springer 対応 ${data.coverage} 組 ／ 系列 ${data.series.length} 個`;
     const exceptional = data.kind === 'g2';
     $('class-notation').textContent = exceptional ? 'G₂ では λ は冪単類の Bala–Carter 名です。' : 'GLₙ と Sp₂ₙ では分割 λ が Jordan ブロックの大きさを表します。';
-    $('classes').innerHTML = data.geometricClasses.map(c => `<div class="subcard"><h3>冪単類 C<sub>${escapeHTML(c.name)}</sub></h3><p>${exceptional ? 'Bala–Carter 名' : 'Jordan 分割'} ${escapeHTML(c.name)} ／ 成分群 A(u) = ${escapeHTML(c.componentGroup)}</p><table class="mini"><thead><tr><th scope="col">局所系 ℒ<sub>ρ</sub> / ρ(a<sub>j</sub>)</th>${c.componentClasses.map(a => `<th scope="col">${escapeHTML(a)}</th>`).join('')}</tr></thead><tbody>${c.localSystems.map(r => `<tr><th scope="row">${escapeHTML(r.label)}</th>${r.values.map(v => `<td>${escapeHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
+    $('classes').innerHTML = data.geometricClasses.map(c => `<div class="subcard"><h3>冪単類 C<sub>${escapeHTML(c.name)}</sub></h3><p>${exceptional ? 'Bala–Carter 名' : 'Jordan 分割'} ${escapeHTML(c.name)} ／ 成分群 A(u) = ${escapeHTML(c.componentGroup)}</p><div class="miniwrap" tabindex="0" aria-label="${escapeHTML(c.name)} の局所系表（横方向にスクロールできます）"><table class="mini"><thead><tr><th scope="col">局所系 ℒ<sub>ρ</sub> / ρ(a<sub>j</sub>)</th>${c.componentClasses.map(a => `<th scope="col">${escapeHTML(a)}</th>`).join('')}</tr></thead><tbody>${c.localSystems.map(r => `<tr><th scope="row">${escapeHTML(r.label)}</th>${r.values.map(v => `<td>${escapeHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('');
     $('relation').innerHTML = exceptional || data.kind === 'sp'
       ? '<p>各 Springer 系列 I で Qⁱ<sub>w</sub>(u) = Σ<sub>ψ</sub> ψ(w) X̃ⁱ<sub>ψ</sub>(u) と計算し、Lusztig の Fourier 変換で冪単既約指標値を得ます。「関数とその値」の Green 関数または指標値のセルを選ぶと、その系列の係数と、各項の q における値を表示します。指標値のセルでは一般 Green 関数からの合成係数も示します。Sp₄ の非主系列は Green 関数に現れますが、表示している冪単既約指標への係数は 0 です。</p>'
       : '<p>GLₙ では W=Sₙ。冪単元 u に対し、Green 関数 Q<sub>w</sub>(u) から冪単既約指標 χ<sub>λ</sub>(u) を次のように求めます（和は W の共役類 [w] 上）。</p><p class="math">χ<sub>λ</sub>(u) = Σ<sub>[w]⊂Sₙ</sub> (|[w]|/n!) χ<sub>λ</sub><sup>W</sup>(w) Q<sub>w</sub>(u)</p><p>χ<sup>W</sup> は Sₙ の既約指標、|[w]| はその共役類の元の個数です。GL₃ の場合は χ<sub>(1,1,1)</sub>=(Q<sub>(1,1,1)</sub>−3Q<sub>(2,1)</sub>+2Q<sub>(3)</sub>)/6、χ<sub>(2,1)</sub>=(Q<sub>(1,1,1)</sub>−Q<sub>(3)</sub>)/3、χ<sub>(3)</sub>=(Q<sub>(1,1,1)</sub>+3Q<sub>(2,1)</sub>+2Q<sub>(3)</sub>)/6 です。「関数とその値」の Green 関数と指標値のタブで照合できます。</p>';
