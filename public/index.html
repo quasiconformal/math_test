@@ -72,17 +72,18 @@
   </section>
   <div id="results" hidden>
     <section class="card"><h2 id="result-title"></h2><p id="summary" class="hint"></p></section>
-    <section class="card"><h2>幾何的冪単類と局所系</h2>
+    <nav id="result-tabs" class="tabs" role="tablist" aria-label="計算結果の表示項目"></nav>
+    <section class="card" id="classes-section" role="tabpanel" aria-labelledby="result-tab-classes"><h2>幾何的冪単類と局所系</h2>
       <p class="definition"><span id="class-notation"></span> <span class="math">C<sub>λ</sub></span> は代数閉包上の冪単共役類です。代表元 u の成分群は <span class="math">A(u)=C<sub>G</sub>(u)/C<sub>G</sub>(u)°</span>。この画面では、各局所系を <span class="math">A(u)</span> の既約指標 ρ で表します。下の表は成分群の各共役類 <span class="math">a<sub>j</sub></span> における ρ の値です。a<sub>1</sub> は単位元で、番号はこの表の列順です。<span class="math">ℤ/2ℤ</span> は位数 2 の群です。</p>
       <div id="classes" class="grid"></div></section>
-    <section class="card"><h2>一般 Springer 対応</h2>
+    <section class="card" id="series-section" role="tabpanel" aria-labelledby="result-tab-series"><h2>一般 Springer 対応</h2>
       <p class="definition">各系列の起点は Levi 部分群 L、その中の冪単類 <span class="math">C<sub>L</sub></span> とカスピダル局所系 <span class="math">ℰ<sub>L</sub></span> の組です。<span class="math">W<sub>G</sub>(L)=N<sub>G</sub>(L)/L</span> の既約表現と、G における組 <span class="math">(C<sub>λ</sub>,ℒ<sub>ρ</sub>)</span> との一対一対応を系列ごとに表示します。S<sub>k</sub> は k 文字の対称群、W(C<sub>k</sub>) と W(G₂) はそれぞれ C 型と G₂ 型の Weyl 群です。C 型の表現は分割の組で番号を付けます。</p>
       <div id="series" class="grid"></div></section>
-    <section class="card"><h2>Green 関数と指標値の関係</h2>
-      <p class="definition">「冪単既約指標の冪単元上の値」タブは、<strong>冪単既約指標だけを行、冪単共役類だけを列</strong>にした表です。下の「全既約指標 × 全共役類」は GAP の既知表がある場合に表示します。両者の計算方法と対象は区別します。</p>
+    <section class="card" id="relation-section" role="tabpanel" aria-labelledby="result-tab-relation"><h2>Green 関数と指標値の関係</h2>
+      <p class="definition">「関数とその値」タブ内の「冪単既約指標の冪単元上の値」は、<strong>冪単既約指標だけを行、冪単共役類だけを列</strong>にした表です。GL₂ の「全既約指標 × 全共役類」は別のタブにあります。両者の計算方法と対象は区別します。</p>
       <div id="relation" class="definition"></div>
     </section>
-    <section class="card" id="full-section">
+    <section class="card" id="full-section" role="tabpanel" aria-labelledby="result-tab-full">
       <h2>GL₂(𝔽<sub>q</sub>) の全既約指標 × 全共役類</h2>
       <p id="full-status" class="definition">指標表を読み込んでいます。</p>
       <details id="parameter-panel">
@@ -117,7 +118,7 @@
         <div id="full-table" class="tablewrap"></div>
       </div>
     </section>
-    <section class="card">
+    <section class="card" id="tables-section" role="tabpanel" aria-labelledby="result-tab-tables">
       <h2>関数とその値</h2>
       <p class="definition">列 <span class="math">u<sub>λ,a</sub></span> は <span class="math">G(𝔽<sub>q</sub>)</span> における有理冪単共役類です。同じ幾何的類 <span class="math">C<sub>λ</sub></span> が複数の列に分かれる場合、成分群の類 <span class="math">a<sub>j</sub></span> で区別します。セルの上段は変数 q の式、下段は選択した q における値です。青は正、赤は負、白は 0 を表します。</p>
       <div id="tabs" class="tabs" role="tablist"></div>
@@ -136,6 +137,52 @@
 <script>
   const $ = id => document.getElementById(id);
   let result = null, selected = '', selectedCell = [0, 0], fullTable = null, fullOffset = 0;
+  let selectedResultTab = 'tables';
+  const resultPanels = [
+    ['classes', '冪単類と局所系'], ['series', '一般 Springer 対応'],
+    ['relation', 'Green 関数と指標値の関係'], ['full', 'GL₂ の全指標表'],
+    ['tables', '関数とその値']
+  ];
+  function showResultTab(key) {
+    if (!result) return;
+    const available = resultPanels.filter(([id]) => id !== 'full' || (result.kind === 'gl' && result.n === 2));
+    selectedResultTab = available.some(([id]) => id === key) ? key : 'tables';
+    for (const [id] of resultPanels) $(`${id}-section`).hidden = id !== selectedResultTab;
+    for (const button of $('result-tabs').children) {
+      const active = button.dataset.key === selectedResultTab;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+      button.tabIndex = active ? 0 : -1;
+    }
+  }
+  function renderResultTabs() {
+    const nav = $('result-tabs');
+    nav.replaceChildren();
+    for (const [key, label] of resultPanels) {
+      if (key === 'full' && (result.kind !== 'gl' || result.n !== 2)) continue;
+      const button = document.createElement('button');
+      button.id = `result-tab-${key}`;
+      button.type = 'button';
+      button.dataset.key = key;
+      button.textContent = label;
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-controls', `${key}-section`);
+      button.addEventListener('click', () => showResultTab(key));
+      nav.appendChild(button);
+    }
+    showResultTab(selectedResultTab);
+  }
+  $('result-tabs').addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const buttons = [...$('result-tabs').children];
+    const index = buttons.indexOf(event.target);
+    if (index < 0) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 :
+      (index + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+    showResultTab(buttons[next].dataset.key);
+    buttons[next].focus();
+  });
   function updateConditionHint() {
     const group = $('group').value;
     $('n').readOnly = group === 'g2';
@@ -233,8 +280,7 @@
   }
   function render(data) {
     result = data; fullTable = null; $('results').hidden = false;
-    $('full-section').hidden = data.kind !== 'gl' || data.n !== 2;
-    if (!$('full-section').hidden) {
+    if (data.kind === 'gl' && data.n === 2) {
       $('parameter-panel').open = data.q > 13;
       $('param-result').textContent = '';
     }
@@ -244,12 +290,13 @@
     $('class-notation').textContent = exceptional ? 'G₂ では λ は冪単類の Bala–Carter 名です。' : 'GLₙ と Sp₂ₙ では分割 λ が Jordan ブロックの大きさを表します。';
     $('classes').innerHTML = data.geometricClasses.map(c => `<div class="subcard"><h3>冪単類 C<sub>${escapeHTML(c.name)}</sub></h3><p>${exceptional ? 'Bala–Carter 名' : 'Jordan 分割'} ${escapeHTML(c.name)} ／ 成分群 A(u) = ${escapeHTML(c.componentGroup)}</p><table class="mini"><thead><tr><th scope="col">局所系 ℒ<sub>ρ</sub> / ρ(a<sub>j</sub>)</th>${c.componentClasses.map(a => `<th scope="col">${escapeHTML(a)}</th>`).join('')}</tr></thead><tbody>${c.localSystems.map(r => `<tr><th scope="row">${escapeHTML(r.label)}</th>${r.values.map(v => `<td>${escapeHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
     $('relation').innerHTML = exceptional || data.kind === 'sp'
-      ? '<p>各 Springer 系列 I で Qⁱ<sub>w</sub>(u) = Σ<sub>ψ</sub> ψ(w) X̃ⁱ<sub>ψ</sub>(u) と計算し、Lusztig の Fourier 変換で冪単既約指標値を得ます。下の Green 関数または指標値のセルを選ぶと、その系列の係数と、各項の q における値を表示します。指標値のセルでは一般 Green 関数からの合成係数も示します。Sp₄ の非主系列は Green 関数に現れますが、表示している冪単既約指標への係数は 0 です。</p>'
-      : '<p>GLₙ では W=Sₙ。冪単元 u に対し、Green 関数 Q<sub>w</sub>(u) から冪単既約指標 χ<sub>λ</sub>(u) を次のように求めます（和は W の共役類 [w] 上）。</p><p class="math">χ<sub>λ</sub>(u) = Σ<sub>[w]⊂Sₙ</sub> (|[w]|/n!) χ<sub>λ</sub><sup>W</sup>(w) Q<sub>w</sub>(u)</p><p>χ<sup>W</sup> は Sₙ の既約指標、|[w]| はその共役類の元の個数です。GL₃ の場合は χ<sub>(1,1,1)</sub>=(Q<sub>(1,1,1)</sub>−3Q<sub>(2,1)</sub>+2Q<sub>(3)</sub>)/6、χ<sub>(2,1)</sub>=(Q<sub>(1,1,1)</sub>−Q<sub>(3)</sub>)/3、χ<sub>(3)</sub>=(Q<sub>(1,1,1)</sub>+3Q<sub>(2,1)</sub>+2Q<sub>(3)</sub>)/6 です。各 Q と χ の値は下の二つのタブで照合できます。</p>';
+      ? '<p>各 Springer 系列 I で Qⁱ<sub>w</sub>(u) = Σ<sub>ψ</sub> ψ(w) X̃ⁱ<sub>ψ</sub>(u) と計算し、Lusztig の Fourier 変換で冪単既約指標値を得ます。「関数とその値」の Green 関数または指標値のセルを選ぶと、その系列の係数と、各項の q における値を表示します。指標値のセルでは一般 Green 関数からの合成係数も示します。Sp₄ の非主系列は Green 関数に現れますが、表示している冪単既約指標への係数は 0 です。</p>'
+      : '<p>GLₙ では W=Sₙ。冪単元 u に対し、Green 関数 Q<sub>w</sub>(u) から冪単既約指標 χ<sub>λ</sub>(u) を次のように求めます（和は W の共役類 [w] 上）。</p><p class="math">χ<sub>λ</sub>(u) = Σ<sub>[w]⊂Sₙ</sub> (|[w]|/n!) χ<sub>λ</sub><sup>W</sup>(w) Q<sub>w</sub>(u)</p><p>χ<sup>W</sup> は Sₙ の既約指標、|[w]| はその共役類の元の個数です。GL₃ の場合は χ<sub>(1,1,1)</sub>=(Q<sub>(1,1,1)</sub>−3Q<sub>(2,1)</sub>+2Q<sub>(3)</sub>)/6、χ<sub>(2,1)</sub>=(Q<sub>(1,1,1)</sub>−Q<sub>(3)</sub>)/3、χ<sub>(3)</sub>=(Q<sub>(1,1,1)</sub>+3Q<sub>(2,1)</sub>+2Q<sub>(3)</sub>)/6 です。「関数とその値」の Green 関数と指標値のタブで照合できます。</p>';
     $('series').innerHTML = data.series.map(s => `<div class="subcard"><h3>系列 ${s.index}</h3><p>Levi L = ${escapeHTML(s.cuspidal.levi)}</p><p>L の冪単類 C<sub>L</sub> = ${escapeHTML(s.cuspidal.class)}</p><p>カスピダル局所系 ℰ<sub>L</sub>：${escapeHTML(s.cuspidal.localSystem)}</p><p>相対 Weyl 群 W<sub>G</sub>(L) = ${escapeHTML(s.relativeWeylGroup)}</p><p>既約表現 χ ↔ (冪単類 C<sub>λ</sub>, 局所系 ℒ<sub>ρ</sub>)：</p><ol class="pairs">${s.correspondences.map(p => `<li>χ<sub>${escapeHTML(p.weylIrrep)}</sub> ↔ (C<sub>${escapeHTML(p.unipotentClass)}</sub>, ${escapeHTML(p.localSystem)})</li>`).join('')}</ol></div>`).join('');
     $('tabs').innerHTML = '';
     for (const t of data.tables) { const b = document.createElement('button'); b.type='button'; b.setAttribute('role','tab'); b.dataset.key=t.key; b.textContent=t.title; b.addEventListener('click',()=>choose(t.key)); $('tabs').appendChild(b); }
     choose('green');
+    renderResultTabs();
   }
   function renderFull(data) {
     fullTable = data;
