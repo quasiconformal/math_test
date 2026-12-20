@@ -19,3 +19,5 @@ jobs:
         run: julia --pkgimages=no --project=. .\test\runtests.jl
       - name: Check Green to character UI
         run: node test/ui_derivation.cjs
+      - name: Check Sp4 local system layout in Chrome
+        run: node test/layout.cjs
