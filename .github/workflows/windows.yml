@@ -17,3 +17,5 @@ jobs:
       - name: Check GL and Sp calculations
         shell: powershell
         run: julia --pkgimages=no --project=. .\test\runtests.jl
+      - name: Check Green to character UI
+        run: node test/ui_derivation.cjs
