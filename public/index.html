@@ -140,6 +140,7 @@
 <script>
   const $ = id => document.getElementById(id);
   let result = null, selected = '', selectedCell = [0, 0], fullTable = null, fullOffset = 0;
+  let derivedCharacterRow = 0;
   let selectedResultTab = 'tables';
   const resultPanels = [
     ['classes', '冪単類と局所系'], ['series', '一般 Springer 対応'],
@@ -227,11 +228,23 @@
     $('table').innerHTML = `<table>${head}<tbody>${body}</tbody></table>`;
     renderDerivation();
   }
-  function derivationTerms(coefficients, basis, column) {
+  function derivationTerms(coefficients, basis, column, highlightedRow = -1) {
     const terms = coefficients.map((coefficient, i) => ({coefficient: String(coefficient), i}))
       .filter(term => term.coefficient !== '0');
     return `<table class="mini"><thead><tr><th scope="col">使用する関数</th><th scope="col">係数</th><th scope="col">q の式</th><th scope="col">q=${result.q} の値</th></tr></thead><tbody>${terms.map(({coefficient,i}) =>
-      `<tr><th scope="row">${escapeHTML(basis.rows[i])}${basis.rowSeries[i] ? `（系列 ${basis.rowSeries[i]}）` : ''}</th><td>${escapeHTML(coefficient)}</td><td>${escapeHTML(basis.formulas?.[i]?.[column] ?? basis.values[i][column])}</td><td>${escapeHTML(basis.values[i][column])}</td></tr>`).join('')}</tbody></table>`;
+      `<tr><th scope="row">${i === highlightedRow ? '選択した Green 関数：' : ''}${escapeHTML(basis.rows[i])}${basis.rowSeries[i] ? `（系列 ${basis.rowSeries[i]}）` : ''}</th><td>${escapeHTML(coefficient)}</td><td>${escapeHTML(basis.formulas?.[i]?.[column] ?? basis.values[i][column])}</td><td>${escapeHTML(basis.values[i][column])}</td></tr>`).join('')}</tbody></table>`;
+  }
+  function derivationEquation(coefficients, basis, column, value) {
+    const terms = coefficients.map((coefficient, i) => ({coefficient: String(coefficient), i}))
+      .filter(term => term.coefficient !== '0');
+    if (terms.length > 12) return '';
+    const expression = terms.map(({coefficient,i}, index) => {
+      const negative = coefficient.startsWith('-');
+      const factor = negative ? coefficient.slice(1) : coefficient;
+      const term = `${escapeHTML(factor)} × (${escapeHTML(basis.values[i][column])})`;
+      return (index ? negative ? ' − ' : ' + ' : negative ? '−' : '') + term;
+    }).join('');
+    return `<p class="math">${expression} = <strong>${escapeHTML(value)}</strong></p>`;
   }
   function renderDerivation() {
     const panel = $('cell-derivation');
@@ -245,8 +258,22 @@
     panel.hidden = false;
     const title = `<h3>${escapeHTML(t.rows[row])}（${escapeHTML(t.columns[column])}）= ${escapeHTML(t.values[row][column])}</h3>`;
     if (selected === 'green') {
-      panel.innerHTML = title + `<p>系列 ${t.rowSeries[row]} の相対 Weyl 群の指標値を係数として、正規化 IC 跡関数を足します。Q<sup>I</sup><sub>w</sub>(u)=Σ<sub>ψ</sub>ψ(w)X̃<sup>I</sup><sub>ψ</sub>(u)。</p>` +
-        derivationTerms(d.greenFromIC[row], ic, column) + `<p>表の各行の「係数 × q=${result.q} の値」の和が <strong>${escapeHTML(t.values[row][column])}</strong> です。</p>`;
+      const characters = result.tables.find(table => table.key === 'characters');
+      const contributing = characters.rows.map((_, i) => i)
+        .filter(i => d.charactersFromGreen[i][row] !== '0');
+      if (!contributing.includes(derivedCharacterRow)) derivedCharacterRow = contributing[0];
+      const nextStep = contributing.length
+        ? `<h4>この Green 値から冪単既約指標の値へ</h4><p>この Green 値を使う指標を選んでください。選択した関数の係数を下の表で示します。</p>` +
+          `<label>指標 <select id="derived-character">${contributing.map(i => `<option value="${i}" ${i === derivedCharacterRow ? 'selected' : ''}>${escapeHTML(characters.rows[i])}</option>`).join('')}</select></label>` +
+          `<p>${escapeHTML(characters.rows[derivedCharacterRow])}（${escapeHTML(characters.columns[column])}）は、同じ冪単元での Green 関数を次の係数で足して求めます。</p>` +
+          derivationTerms(d.charactersFromGreen[derivedCharacterRow], green, column, row) +
+          derivationEquation(d.charactersFromGreen[derivedCharacterRow], green, column, characters.values[derivedCharacterRow][column]) +
+          `<p>この和が冪単既約指標の表のセル <strong>${escapeHTML(characters.rows[derivedCharacterRow])}（${escapeHTML(characters.columns[column])}）= ${escapeHTML(characters.values[derivedCharacterRow][column])}</strong> です。</p>` +
+          `<button type="button" data-open-character="${derivedCharacterRow}" data-column="${column}">指標値のセルを開く</button>`
+        : '<p>この Green 関数の係数は、表示している冪単既約指標の値ではすべて 0 です。この系列の Green 関数自体は存在します。</p>';
+      panel.innerHTML = title + nextStep +
+        `<details><summary>正規化 IC 跡関数からこの Green 値を計算</summary><p>系列 ${t.rowSeries[row]} の相対 Weyl 群の指標値を係数として足します。Q<sup>I</sup><sub>w</sub>(u)=Σ<sub>ψ</sub>ψ(w)X̃<sup>I</sup><sub>ψ</sub>(u)。</p>` +
+        derivationTerms(d.greenFromIC[row], ic, column) + '</details>';
     } else {
       const zeroSeries = [...new Set(green.rowSeries)].filter(series => series > 1 &&
         green.rowSeries.every((s, i) => s !== series || d.charactersFromGreen[row][i] === '0'));
@@ -259,13 +286,22 @@
         derivationTerms(d.charactersFromIC[row], ic, column);
     }
   }
+  $('cell-derivation').addEventListener('change', event => {
+    if (event.target.id !== 'derived-character') return;
+    derivedCharacterRow = Number(event.target.value);
+    renderDerivation();
+  });
+  $('cell-derivation').addEventListener('click', event => {
+    const button = event.target.closest('button[data-open-character]');
+    if (button) choose('characters', [Number(button.dataset.openCharacter), Number(button.dataset.column)]);
+  });
   $('table').addEventListener('click', event => {
     const button = event.target.closest('button[data-cell-row]');
     if (!button) return;
     selectedCell = [Number(button.dataset.cellRow), Number(button.dataset.cellColumn)];
     renderTable();
   });
-  function choose(key) {
+  function choose(key, cell = null) {
     selected = key;
     for (const b of $('tabs').children) { b.classList.toggle('active', b.dataset.key === key); b.setAttribute('aria-selected', String(b.dataset.key === key)); }
     const t = result.tables.find(t => t.key === key);
@@ -279,6 +315,7 @@
       selectedCell[1] = t.values[i].findIndex(v => v !== '0');
       if (selectedCell[1] < 0) selectedCell[1] = 0;
     }
+    if (cell) selectedCell = cell;
     renderTable();
   }
   function render(data) {
