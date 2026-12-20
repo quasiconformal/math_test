@@ -13,6 +13,9 @@ gl = compute_data("gl", 3, 5)
 @assert table(gl, "green")["columns"] == ["u(1,1,1)", "u(2,1)", "u(3)"]
 @assert gl["geometricClasses"][1]["componentClasses"] == ["a₁（単位元）"]
 @assert gl["series"][1]["cuspidal"]["levi"] == "T（分裂極大トーラス）"
+@assert length(gl["leviCandidates"]) == 3
+@assert only(filter(c -> c["label"] == "GL₂ × GL₁", gl["leviCandidates"]))["hasCuspidalPair"] == false
+@assert only(filter(c -> c["label"] == "T（GL₁³）", gl["leviCandidates"]))["seriesIndices"] == [1]
 @assert size(gl["derivations"]["greenFromIC"]) == (3,)
 @assert length(gl["derivations"]["charactersFromGreen"]) == 3
 @assert length(gl["derivations"]["charactersFromGreen"][1]) == 3
@@ -28,6 +31,7 @@ sp = compute_data("sp", 2, 5)
 @assert length(table(sp, "green")["columns"]) == 7
 @assert table(sp, "green")["formulas"][1][3] == "q⁴+2q³+2q²+2q+1"
 @assert sp["series"][2]["cuspidal"]["levi"] == "Sp₂ × GL₁"
+@assert length(sp["leviCandidates"]) == 4
 @assert length(sp["derivations"]["greenFromIC"]) == 7
 @assert all(c -> c == 0, sp["derivations"]["greenFromIC"][6][1:5])
 # The nonprincipal Springer series exists, but has zero coefficient in
@@ -48,12 +52,18 @@ sp_other = compute_data("sp", 2, 3)
 # The derivation code uses each relative Weyl group; it has no Sp4 table.
 sp6 = compute_data("sp", 3, 5)
 @assert sp6["coverage"] > sp["coverage"] && length(sp6["series"]) > 1
+@assert length(sp6["leviCandidates"]) == 7
+@assert only(filter(c -> c["label"] == "Sp₄ × GL₁", sp6["leviCandidates"]))["hasCuspidalPair"] == false
+@assert only(filter(c -> c["label"] == "Sp₆（G 自身）", sp6["leviCandidates"]))["seriesIndices"] == [3]
+@assert sp6["series"][3]["cuspidal"]["levi"] == "Sp₆（G 自身）"
 @assert length(sp6["derivations"]["greenFromIC"]) ==
         length(table(sp6, "green")["rows"])
 
 g2 = compute_data("g2", 2, 7)
 @assert g2["kind"] == "g2" && g2["group"] == "G₂(F_7)"
 @assert length(g2["series"]) >= 2 && g2["coverage"] > 6
+@assert length(g2["leviCandidates"]) == 4
+@assert all(c -> !c["hasCuspidalPair"], g2["leviCandidates"][2:3])
 @assert table(g2, "green")["columns"] == table(g2, "characters")["columns"]
 @assert any(c -> c["componentGroup"] == "S₃", g2["geometricClasses"])
 
@@ -77,6 +87,7 @@ response = request("/api/compute?group=gl&n=2&q=3")
 payload = JSON.parse(split(response, "\r\n\r\n"; limit=2)[2])
 @assert payload["coverage"] == 2
 @assert haskey(payload, "derivations")
+@assert length(payload["leviCandidates"]) == 2
 @assert table(payload, "green")["formulas"][1][1] isa String
 gl2green = table(compute_data("gl", 2, 5), "green")
 @assert gl2green["columns"] == ["u(1,1)", "u(2)"]

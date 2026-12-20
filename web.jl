@@ -123,10 +123,10 @@ function relative_group_label(g)
     label = string(g)
     m = match(r"coxgroup\(:A,(\d+)\)", label)
     m !== nothing && return "S$(subscript(parse(Int, m.captures[1])+1))"
-    m = match(r"coxgroup\(:B,(\d+)\)", label)
+    m = match(r"coxgroup\(:[BC],(\d+)\)", label)
     m !== nothing && return "W(C$(subscript(m.captures[1])))"
     label == "coxgroup(:G,2)" && return "W(G₂)"
-    label == "coxgroup()" && return "{1}"
+    label in ("coxgroup()", "torus(0)") && return "{1}"
     return label
 end
 
@@ -165,11 +165,66 @@ function cuspidal_data(kind, n, s, uc)
     signs = [isodd(d) == isodd(j) ? "−1" : "+1" for j in 1:d]
     glpart = n == m ? "" : n-m == 1 ? " × GL₁" : " × GL₁$(superscript(n-m))"
     component = d == 1 ? "ℤ/2ℤ" : "(ℤ/2ℤ)$(superscript(d))"
-    return Dict("levi" => "Sp$(subscript(2m))$glpart",
+    return Dict("levi" => "Sp$(subscript(2m))$glpart" * (n == m ? "（G 自身）" : ""),
                 "class" => "(" * join(reverse(2 .* collect(1:d)), ",") * ")",
                 "localSystem" => "A_L(u)=$component の指標。ブロック (" *
                                  join(2 .* collect(1:d), ",") * ") に対する値は (" *
                                  join(signs, ",") * ")")
+end
+
+function integer_partitions(total::Int, least::Int=1)
+    total == 0 && return [Int[]]
+    return [vcat(part, tail) for part in least:total
+            for tail in integer_partitions(total-part, part)]
+end
+
+function gl_factors(parts)
+    return join(["GL$(subscript(part))" *
+                 (count(==(part), parts) == 1 ? "" : superscript(count(==(part), parts)))
+                 for part in reverse(unique(parts))], " × ")
+end
+
+# All Levi classes up to G-conjugacy, including G itself.  The Springer
+# series describe only those Levi classes carrying a cuspidal pair.
+function levi_candidates(kind, n, springerseries)
+    by_levi = Dict{String, Vector{Int}}()
+    for (i, s) in enumerate(springerseries)
+        m = length(s[:levi])
+        key = kind == "gl" ? "gl:" * join(fill(1, n), ",") :
+              kind == "sp" ? "sp:$m:" * join(fill(1, n-m), ",") :
+              "g2:" * join(sort(s[:levi]), ",")
+        push!(get!(by_levi, key, Int[]), i)
+    end
+    entries = Vector{Any}()
+    function add(key, label)
+        indices = get(by_levi, key, Int[])
+        push!(entries, Dict("label" => label,
+                            "seriesIndices" => indices,
+                            "hasCuspidalPair" => !isempty(indices)))
+    end
+    if kind == "gl"
+        for parts in integer_partitions(n)
+            label = all(==(1), parts) ? "T（" * gl_factors(parts) * "）" :
+                    gl_factors(parts) * (length(parts) == 1 ? "（G 自身）" : "")
+            add("gl:" * join(parts, ","), label)
+        end
+    elseif kind == "sp"
+        for m in 0:n, parts in integer_partitions(n-m)
+            factors = gl_factors(parts)
+            label = m == 0 ? (all(==(1), parts) ? "T（$factors）" : factors) :
+                    "Sp$(subscript(2m))" * (isempty(parts) ? "（G 自身）" : " × $factors")
+            add("sp:$m:" * join(parts, ","), label)
+        end
+    else
+        add("g2:", "T（分裂極大トーラス）")
+        add("g2:1", "A₁ 型 Levi（単純根 1）")
+        add("g2:2", "A₁ 型 Levi（単純根 2）")
+        add("g2:1,2", "G₂（G 自身）")
+    end
+    found = sort(vcat([entry["seriesIndices"] for entry in entries]...))
+    found == collect(eachindex(springerseries)) ||
+        error("Levi 候補と一般 Springer 系列の対応が一致しません")
+    return entries
 end
 
 function matrix_table(key, title, rows, cols, values; q::Int, row_series=Int[], formulas=nothing)
@@ -352,6 +407,7 @@ function compute_data(kind::AbstractString, n::Int, q::Int)
                            kind == "sp" ? "Sp_$(2n)(F_$q)" : "G₂(F_$q)",
                 "n" => n, "q" => q, "characteristic" => p,
                 "geometricClasses" => geometric, "series" => series,
+                "leviCandidates" => levi_candidates(kind, n, uc.springerseries),
                 "coverage" => length(assigned), "tables" => tables,
                 "derivations" => Dict(
                     "greenFromIC" => [collect(row) for row in eachrow(green_coefficients)],
